@@ -158,7 +158,7 @@ globalThis.KinwayStreets=(()=>{
  }
  function drawVector(ctx,features,x,y,size,z,labels){
    ctx.save();ctx.beginPath();ctx.rect(x,y,size+.5,size+.5);ctx.clip();
-   ctx.fillStyle='#f4f2ea';ctx.fillRect(x,y,size+1,size+1);
+   ctx.fillStyle='#f6f5f2';ctx.fillRect(x,y,size+1,size+1);
    const fills=[],roads=[];
    for(const f of features){
      const {key,kind,paths,rank,name}=f;
@@ -180,12 +180,12 @@ globalThis.KinwayStreets=(()=>{
      if(key==='streets'){if(rank||z>=16)roads.push(f);continue}
      let color,order=1,stroke=0;
      if(key==='land'||key==='sites'){
-       color=/park|grass|garden|wood|green|forest|meadow|recreation|cemetery|scrub|pitch|orchard|allotment|golf|tree/.test(kind)?'#d1e7c7':
-         /commercial|industrial|retail/.test(kind)?'#e9e4e4':/sand|beach/.test(kind)?'#f2e5bd':null;
+       color=/park|grass|garden|wood|green|forest|meadow|recreation|cemetery|scrub|pitch|orchard|allotment|golf|tree/.test(kind)?'#ccebd9':
+         /commercial|industrial|retail/.test(kind)?'#eaeaf1':/sand|beach/.test(kind)?'#f2e5bd':null;
      }
      if(key==='water_polygons'||key==='ocean'){color='#abd8ea';order=2}
      if(key==='water_lines'){color='#92cbe2';order=3;stroke=kind==='river'?3:1.2}
-     if(key==='buildings'&&z>=15){color='#dfdbd1';order=4}
+     if(key==='buildings'&&z>=15){color='#dfe1ea';order=4}
      if(key==='street_polygons'){color='#fffdf8';order=5}
      if(key==='public_transport'&&kind==='rail'){color='#b7b3ac';order=6;stroke=1}
      if(color)fills.push({paths,color,order,stroke});
@@ -209,7 +209,7 @@ globalThis.KinwayStreets=(()=>{
      if(!r&&casing)continue;
      const width=Math.max(.75,Math.min(24,(r===0?1.1:r===1?3.5:3+r)*2**((z-15)*.38)));
      ctx.lineWidth=width+(casing?1.6:0);
-     ctx.strokeStyle=casing?(r>2?'#d4af72':'#d2d0c7'):r>=4?'#ffcc81':r===3?'#ffe2a5':r===0?'#d6cbbd':'#ffffff';
+     ctx.strokeStyle=casing?(r>2?'#b6bfd2':'#cfd6e1'):r>=4?'#ffe0a5':r===3?'#fff7de':r===0?'#bdc2ce':'#ffffff';
      ctx.setLineDash(f.tunnel||!r?[3,3]:[]);
      path(f.paths);ctx.stroke();
    }
@@ -243,7 +243,7 @@ globalThis.KinwayStreets=(()=>{
      used.push({...l,dx,dy});seen.add(l.name);
      ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.angle);ctx.textAlign='center';ctx.textBaseline='middle';
      ctx.strokeStyle='#fffefa';ctx.lineWidth=3.5;ctx.lineJoin='round';ctx.strokeText(l.name,0,0);
-     ctx.fillStyle=l.town?'#304c47':'#566361';ctx.fillText(l.name,0,0);ctx.restore();
+     ctx.fillStyle=l.town?'#304c47':'#596078';ctx.fillText(l.name,0,0);ctx.restore();
    }
    ctx.restore();
    return shown?'':waiting?'Loading local map…':'No local tiles here';

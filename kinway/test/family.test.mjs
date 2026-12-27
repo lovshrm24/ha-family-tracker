@@ -21,6 +21,32 @@ function make(path=':memory:'){
  f.action(B,{type:'sharing',on:true});f.live[B].since=now()-600;
  return f;
 }
+test('Profile photos belong to the signed-in account and follow access and deletion',()=>{
+ const f=make();
+ try{
+   const photo=Buffer.concat([Buffer.from([255,216,255,192,0,17,8,0,160,0,160]),Buffer.alloc(128),Buffer.from([255,217])]).toString('base64');
+   const read=()=>f.snapshot(A).members.find(m=>m.id===B)?.photo;
+   assert.throws(()=>f.action(C,{type:'photo',photo}),/Access denied/);
+   for(const value of ['https://example.org/avatar',photo.repeat(500),Buffer.from(photo,'base64').fill(1,7,9).toString('base64'),null,123]){
+     assert.throws(()=>f.action(B,{type:'photo',photo:value}),/smaller JPEG/);
+   }
+   f.action(B,{type:'photo',uid:A,photo});
+   assert.equal(f.cfg.people[A].photo,undefined);
+   assert.equal(read(),photo);
+   f.action(B,{type:'sharing',on:false});
+   assert.equal(read(),photo);
+   const settings=structuredClone(f.cfg);
+   delete settings.people[B].photo;
+   f.action(A,{type:'configure',settings});
+   assert.equal(read(),photo);
+   f.action(B,{type:'photo',photo:''});assert.equal(read(),undefined);
+   f.action(B,{type:'photo',photo});f.erase(B);
+   assert.equal(read(),undefined);assert.equal(f.read('family').people[B].photo,undefined);
+   f.action(B,{type:'photo',photo});settings.people[B].allow=false;
+   f.action(A,{type:'configure',settings});
+   assert.equal(f.cfg.people[B].photo,undefined);
+ }finally{f.db.close()}
+});
 const pt=(m,t,s=15)=>({t,lat:42+m/111195,lon:-80,acc:5,s});
 const simulate=f=>{
  const t=now()-180;
@@ -149,7 +175,7 @@ test('Real loopback requests cannot access ingress even with a user header',asyn
  const server=web(make(),{ready:()=>true,warning:()=>false});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
- for(const path of ['/','/state','/app.js','/action','/tile/0/0/0']){
+ for(const path of ['/','/state','/app.js','/family-map.js','/action','/tile/0/0/0']){
  const r=await fetch('http://127.0.0.1:'+server.address().port+path,{headers:{'X-Remote-User-Id':A}});
  assert.equal(r.status,403);
  }

@@ -1,5 +1,7 @@
 # Kinway
 
+**0.8.0** opens on a [family map](https://github.com/lovshrm24/kinway/blob/main/kinway/DOCS.md#family-map-in-kinway-080) with a pull-up panel, optional profile photos, battery badges and direct access to history. Find messages and check-ins in **Safety**.
+
 **0.7.0** adds [event descriptions and links](https://github.com/lovshrm24/kinway/blob/main/kinway/DOCS.md#open-an-alert-on-your-phone). Tap a completed drive to view its trip details in History.
 
 **0.6.0** adds [per-member phone notifications](https://github.com/lovshrm24/kinway/blob/main/kinway/DOCS.md#choose-notifications-by-member) in **Settings → My notifications**. Choose places and activities directly in Kinway.

@@ -4,6 +4,16 @@ Kinway is a local family locator and trip journal for one trusted household. It 
 
 **Safety boundary** — A help request posts a message to the family. Delivery can fail. Kinway cannot detect crashes, summon emergency services, provide roadside assistance, identify the person driving or reliably detect phone use. Never interact with a phone while driving.
 
+## Family map in Kinway 0.8.0
+
+Open Kinway in the Home Assistant sidebar. On a phone, tap **Family** at the top or drag the handle above the bottom tabs. On a wider screen, the panel sits beside the map. No dashboard card is required.
+
+- **People** shows each member’s latest reported place, update time and linked battery percentage when available. The timestamp refers to a GPS reading. It may differ from the time someone arrived. A gray pin marks an overdue update. Tap a person or pin to center the map. Choose **History** for their day, or reopen the panel for the recorded coordinates and accuracy.
+- **Places** lists the selected Home Assistant zones. **Activity** shows recent messages and events. **Manage family** takes administrators to the existing access and phone settings.
+- Pinch to zoom or use the zoom buttons. Tap the target button to fit everyone. The layers button toggles place circles and GPS accuracy. Circles are estimates. Short lines connect offset pins to their readings when several phones are close together.
+- Tap the gear for **Settings**. Each member can choose or remove their own picture under **My profile photo**. Kinway creates a square 160-pixel JPEG on the device and saves the thumbnail on your Home Assistant server. Initials appear by default. The photo stays visible to everyone with access even if you pause location sharing. Removing a photo or erasing your records does not change earlier backups.
+- Open **Driving** for reports and **History** for daily routes. The envelope opens **Safety** for family messages, alerts and timers. **Ask for help** asks for confirmation before posting to the family. It does not contact emergency services.
+
 ## 1. Install from the Home Assistant app store
 
 [Add Kinway to Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flovshrm24%2Fkinway)
@@ -31,7 +41,7 @@ Home Assistant assigns different app IDs and private storage to the local and re
 5. **Install or update the repository copy** to 0.4.0 or newer from [Kinway for Home Assistant](https://github.com/lovshrm24/kinway). Start it and choose **Open Web UI** from that app's page. If the destination is already in use, pause its sharing and finish any timers before continuing.
 6. **Verify before replacing.** In **Settings → Backup & restore → Restore backup**, select the file and enter its password. Choose **Preview backup**. Compare the date, counts, retention, members with access and downloaded regions. Save the map list for later. Cancel if anything looks wrong. A preview alone leaves the current records intact.
 7. **Restore.** An occupied destination requires you to download a separate recovery copy first. This copy uses the password you entered for the incoming backup. Verify that it was saved. Type `RESTORE` and choose **Replace and restore**. Kinway replaces the destination records in a single transaction. It does not merge histories. If data changes during review, preview the file again.
-8. **Check the result.** Compare **Drives** and **History** for several dates and members. Set the report period to include older trips. Check roles, routes, permissions, linked devices, notifications and places. Download any missing regions in **Offline street maps**. Replace the old dashboard button using **Settings → Dashboard visibility** in the new app. Each member should choose **Start sharing** from their own account when ready. Recreate any check-in timers. Enable start on boot for the new app.
+8. **Check the result.** Compare **Driving** and **History** for several dates and members. Set the report period to include older trips. Check roles, routes, permissions, linked devices, notifications and places. Download any missing regions in **Offline street maps**. Replace the old dashboard button using **Settings → Dashboard visibility** in the new app. Each member should choose **Start sharing** from their own account when ready. Recreate any check-in timers. Enable start on boot for the new app.
 
 If the move fails, leave the local data intact. Stop the repository app before restarting the local app. A recovery file can also be restored through the same screen. Never post a backup, password or private screenshot in a GitHub issue.
 
@@ -62,15 +72,15 @@ Get each person's agreement before linking their phone. Install the official **H
 3. Select the Home Assistant zones to use for place alerts. Create or adjust zones in Home Assistant first. The selected names, centers and radii will be visible to everyone with app access. Avoid overlapping zones.
 4. Choose units, a high-speed threshold in **km/h** even when displaying miles, retention from 1 to 365 days, and a stale-location interval. Defaults are 110 km/h, 30 days and 60 minutes. Save family settings.
 5. Keep **Show in sidebar** turned off. In Kinway Settings, use **Copy card** under **Dashboard visibility**. In the desired Home Assistant dashboard, edit it and add a **Manual** card. Paste the generated YAML and save. If clipboard permission fails, select the YAML directly. Kinway reads the installed app ID from Supervisor to generate the correct dashboard path. Replace the card after changing membership.
-6. Each member opens Kinway from their account, checks the linked tracker, and uses **Settings → Start sharing**. Collection begins with the next accepted update. Check **Map** for the timestamp. Users can pause indefinitely or for an hour. Changing the assigned location, battery or screen sensor resets consent. Members who only view the household do not need a linked phone.
+6. Each member opens Kinway from their account, checks the linked tracker, and uses **Settings → Start sharing**. Collection begins with the next accepted update. Check **Family** for the timestamp. Users can pause indefinitely or for an hour. Changing the assigned location, battery or screen sensor resets consent. Members who only view the household do not need a linked phone.
 
 The standard sidebar switch cannot target individual users. The dashboard button controls discoverability. The server separately checks every page, API and map request against authenticated Home Assistant IDs. A blocked user who knows the URL is denied. Revoking access stops future access to Kinway after saving. Previously viewed data and exports cannot be recalled. Home Assistant's own maps, history, tracker states and permissions are separate. Review them independently, especially if you have guest accounts.
 
 ## 4. Test the family features
 
-- **Map** shows last reported positions, accuracy, time and available battery readings. The page polls every 15 seconds. This does not force a phone update. A stale pin may be hours old. Choose a person to see coordinates or their history. Drag to pan and use the zoom and fit buttons. Closely spaced pins can be offset for readability.
+- **Family** shows last reported positions, accuracy, time and available battery readings. The page polls every 15 seconds. This does not force a phone update. A stale pin may be hours old. Choose a person to see coordinates or their history. Drag to pan and use the zoom and fit buttons. Closely spaced pins can be offset for readability.
 - **History** shows one local calendar day of recorded positions, place transitions and CSV export. Dashed lines show intervals over 30 seconds. Gaps longer than five minutes break the path. Lines connect samples and do not follow roads.
-- **Family** displays the latest 120 posts and events. Try a message and an **I'm safe** check-in from a second account. A timed check-in can be cancelled or cleared by checking in. An overdue timer posts an alert once the app and Core are running. A manual help request requires confirmation. Agree on a separate emergency contact plan.
+- **Safety** displays the latest 120 posts and events. Try a message and an **I'm safe** check-in from a second account. A timed check-in can be cancelled or cleared by checking in. An overdue timer posts an alert once the app and Core are running. A manual help request requires confirmation. Agree on a separate emergency contact plan.
 - **Phone alerts** start off. Once a target is linked, its owner can opt in under Settings. Each recipient chooses activities and people under **My notifications**. Test with an ordinary message from another account. No delivery receipt is available. Updated places, low battery at 15% or less, stale locations, newly detected high-speed events and completed trips also appear in the feed. A battery alert resets above 20%.
 - **Find my phone** — With sharing and phone alerts enabled, use **Request my phone location** under Settings. This sends a Companion location request only to your own configured target, limited to once per minute. The operating system may delay or ignore it. This cannot locate a powered-off phone.
 - **Extra foreground GPS** is optional. From the linked phone, while parked or as a passenger, enable it in Settings. This samples the device currently displaying Kinway. HTTPS, browser permissions and an awake foreground page are required. Stop it in Settings when finished. Background tracking normally comes from Companion.
@@ -104,16 +114,16 @@ Kinway 0.7.0 adds [Companion notification links](https://companion.home-assistan
 | --- | --- |
 | Drive finished | **History** with that exact trip, its route, score when available and replay. Select **Day history** to see that day or **All trips** for reports. |
 | Arrival or departure | **History** for the member on that date. The event and time are highlighted, with a blue marker when its GPS fix is available. |
-| Drive start, speed, hard braking or acceleration | The member on **Map** during the drive. Once saved, the trip opens in **History** and matching driving events are selected. |
-| Low battery or stale location | **Map** focused on that member and their latest available information. |
-| Help, check-in, overdue timer or message | **Family** with the specific activity displayed at the top. |
+| Drive start, speed, hard braking or acceleration | The member on **Family** during the drive. Once saved, the trip opens in **History** and matching driving events are selected. |
+| Low battery or stale location | **Family** focused on that member and their latest available information. |
+| Help, check-in, overdue timer or message | **Safety** with the specific activity displayed at the top. |
 | Test notification | **Settings → My notifications**. |
 
 Open the notification using the same Home Assistant account that received it. The link contains the app path and a random reference. Kinway resolves the reference locally after checking the recipient and current member access. Links survive a restart and expire with retention. Erasing records invalidates related links. Restoring a backup clears notification links on that installation. Old links cannot open a different record. If the app address is temporarily unavailable, a notification can arrive without a link. Reopen Kinway, verify the connection to Home Assistant and use **Send test** again.
 
 ## 5. Read a driving report
 
-After a normal trip, wait for a stop or about five minutes without another fix. Open **Drives** and select the person and period. Choose a trip for its route, elapsed time, speed chart, event times and data coverage. Mark your own trip as **Driver**, **Passenger** or **Unsure**. Passenger trips remain in history and CSV but are excluded from totals. Unclassified trips count in totals. Reports use the viewer's calendar and group by trip start. The CSV uses UTC timestamps.
+After a normal trip, wait for a stop or about five minutes without another fix. Open **Driving** and select the person and period. Choose a trip for its route, elapsed time, speed chart, event times and data coverage. Mark your own trip as **Driver**, **Passenger** or **Unsure**. Passenger trips remain in history and CSV but are excluded from totals. Unclassified trips count in totals. Reports use the viewer's calendar and group by trip start. The CSV uses UTC timestamps.
 
 | Measurement | How to interpret it |
 | --- | --- |
@@ -128,7 +138,7 @@ Check a familiar route against the timestamps on both phones. Try both the selec
 
 ### Scores and comparisons
 
-Under **Drives**, choose a member or everyone. The driving score uses the selected report period. **Compare periods** shows the last seven calendar days, six Monday-based weeks or six months, subject to retention. It includes distance, time, trip count, event count and score. The current period and any period cut short by retention are labeled partial. Trips are assigned by their start time in your browser's local time. Missing data can also reflect when you started recording.
+Under **Driving**, choose a member or everyone. The driving score uses the selected report period. **Compare periods** shows the last seven calendar days, six Monday-based weeks or six months, subject to retention. It includes distance, time, trip count, event count and score. The current period and any period cut short by retention are labeled partial. Trips are assigned by their start time in your browser's local time. Missing data can also reflect when you started recording.
 
 Scores start at 100 per trip. Kinway subtracts 8 for each high speed episode, 6 for each hard brake and 4 for each rapid acceleration, down to zero. The result is a descriptive estimate. Longer trips allow more opportunities to record an event. A high score cannot establish safe driving. Screen wakes and estimated map limits do not affect the score. Individual and household averages weight each scored trip by distance. Passenger trips are excluded. Mark trips as a passenger when applicable.
 
@@ -174,7 +184,7 @@ For optional dashboard entities, [see the template sensor example](https://githu
 2. The default **Canada** collection includes all 10 provinces and 3 territories. Choose the region in the dropdown or type its name. For other countries, switch to **All regions**. The local catalog lists 369 choices including Canada. There is no automatic country detection and no nationwide Canada package. Add neighboring regions separately.
 3. **Check size** is optional. **Download map** also checks the size and free space before asking you to confirm. Kinway uses the server’s disk. For Canadian files, it checks for at least six times the download size plus 512 MiB of free space to allow for indexing. Other files require the download size plus 3% and the same reserve. These are estimates. Keep extra space available for Home Assistant, recordings and backups.
 4. Follow progress through downloading, building or checking the file, and installation. One job runs at a time. You may close this page while Kinway runs. Large provinces can require several GB and take considerably longer on low-power devices. Avoid restarting the server during a download. If you cancel or lose power, retry from the beginning. The previous copy remains active until the new one passes checks.
-5. When **Installed** appears, open **Map**, **History** or a trip in **Drives**. Maps activate without a restart. If another open tab shows the previous map, reload that tab. Use **Update map** to get a fresh copy or **Remove** to delete a downloaded region without deleting trip history. These actions affect the household. There are no scheduled or background map updates unless an administrator starts one.
+5. When **Installed** appears, open **Family**, **History** or a trip in **Driving**. Maps activate without a restart. If another open tab shows the previous map, reload that tab. Use **Update map** to get a fresh copy or **Remove** to delete a downloaded region without deleting trip history. These actions affect the household. There are no scheduled or background map updates unless an administrator starts one.
 
 ### Canada and data coverage
 

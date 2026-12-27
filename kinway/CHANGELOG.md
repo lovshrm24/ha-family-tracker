@@ -1,3 +1,11 @@
+# 0.8.0
+
+- Open a full-screen Family map with a pull-up panel on phones and a side panel on larger screens. See people, places and activity, filter map layers and pinch to zoom.
+- Choose your own profile photo in Settings. Kinway stores a small thumbnail locally and includes it in encrypted backups. Everyone with access can see it, including when location sharing is paused.
+- Tap a pin or family member to focus the map, then choose History. See last reported times and battery readings where available.
+- Use Driving for reports and Safety for messages, check-ins and help requests. Notifications still open their specific trips, places or family activity.
+- Update the existing installation in place. No dashboard or new map download is required.
+
 # 0.7.0
 
 - Phone alerts describe what happened. Names, custom place names and drive summaries remain optional. Both older privacy modes now describe the activity and distinguish home arrivals and departures.

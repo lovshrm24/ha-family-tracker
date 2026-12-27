@@ -71,6 +71,7 @@ export function identify(peer,headers,family){
 export function web(family,ha,fixedMap,manager,transferFolder){
   const backups=transfers(family,manager,transferFolder);
   const files=new Map([['/','index.html','text/html'],['/app.js','app.js','text/javascript'],
+    ['/family-map.js','family-map.js','text/javascript'],
     ['/metrics.js','metrics.js','text/javascript'],['/reports.js','reports.js','text/javascript'],
     ['/notifications.js','notifications.js','text/javascript'],['/backup.js','backup.js','text/javascript'],['/streets.js','streets.js','text/javascript'],['/style.css','style.css','text/css']].map(([path,f,mime])=>[path,[readFileSync(new URL('public/'+f,import.meta.url)),mime]]));
   const recent=new Map();

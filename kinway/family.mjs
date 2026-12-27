@@ -8,9 +8,26 @@ export const now=()=>Math.floor(Date.now()/1000);
 export function check(ok,message='Invalid request',status=400){
   if(!ok) throw Object.assign(new Error(message),{status});
 }
+function validPhoto(s){
+  if(typeof s!=='string'||s.length>48000||!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(s))return false;
+  const jpeg=Buffer.from(s,'base64');
+  if(jpeg.length<100||jpeg.at(-2)!==255||jpeg.at(-1)!==217)return false;
+  // Accept only thumbnail-sized frames from the profile editor.
+  for(let at=2;at+9<jpeg.length;){
+    if(jpeg[at]!==255)return false;
+    const marker=jpeg[at+1],size=jpeg.readUInt16BE(at+2);
+    if(size<2||at+2+size>jpeg.length)return false;
+    if(marker===0xc0||marker===0xc2){
+      return size>=8&&jpeg.readUInt16BE(at+5)===160&&jpeg.readUInt16BE(at+7)===160;
+    }
+    if(marker===0xda)return false;
+    at+=size+2;
+  }
+  return false;
+}
 export function validProfile(p){
   const range=(v,a,b)=>v==null||Number.isFinite(v)&&v>=a&&v<=b;
-  return validAlerts(p.alerts)&&range(p.limit,20,250)&&range(p.accel,1,10)&&range(p.brake,1,10)&&
+  return (p.photo==null||validPhoto(p.photo))&&validAlerts(p.alerts)&&range(p.limit,20,250)&&range(p.accel,1,10)&&range(p.brake,1,10)&&
     (p.alias==null||p.alias===''||typeof p.alias==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(p.alias))&&
     (p.events==null||typeof p.events==='boolean')&&(!p.events||!!p.alias);
 }
@@ -118,7 +135,10 @@ export class Family {
       for(const table of ['points','trips','feed'])this.db.prepare('DELETE FROM '+table+' WHERE uid=?').run(uid);
       this.db.prepare('DELETE FROM alert_links WHERE source=? OR recipient=?').run(uid,uid);
       this.live[uid]=empty();this.persist(uid);
-      this.db.exec('COMMIT');
+      const profile={...this.cfg.people[uid]};delete profile.photo;
+      const next=this.cfg.people[uid]?{...this.cfg,people:{...this.cfg.people,[uid]:profile}}:this.cfg;
+      this.put('family',next);
+      this.db.exec('COMMIT');this.cfg=next;
     }catch(e){this.db.exec('ROLLBACK');throw e}
   }
   configure(c){
@@ -132,6 +152,7 @@ export class Family {
       const id=u.id,p=people[id]||{},old=this.cfg.people[id]||{};
       const m=next[id]={allow:u.admin?false:!!p.allow,push:!!old.push};
       if(old.alerts)m.alerts=old.alerts;
+      if(old.photo&&(u.admin||m.allow))m.photo=old.photo;
       for(const [key,list] of Object.entries({tracker:'trackers',battery:'sensors',screen:'screens',notify:'mobile'})){
         const v=p[key]||'';
         check(!v||this.catalog[list].includes(v)||old[key]===v,'Unknown phone or sensor.');
@@ -283,12 +304,12 @@ export class Family {
       canPush:!!people[uid]?.notify,push:!!people[uid]?.push,alerts:choices(this,uid),
       members:this.members().map(u=>{
         const l=this.live[u.id]||empty(),m=people[u.id];
-        return {...u,linked:!!m?.tracker,screen:!!m?.screen,sharing:!!l.since,until:l.until,
+        return {...u,photo:m?.photo,linked:!!m?.tracker,screen:!!m?.screen,sharing:!!l.since,until:l.until,
           last:l.last,battery:l.battery,stale:l.stale,due:l.due,driving:!!l.drive?.valid};
       }),
       feed:this.db.prepare('SELECT * FROM feed ORDER BY t DESC,rowid DESC LIMIT 120').all()
         .filter(f=>this.access(f.uid)),
-      setup:me.admin?{people:Object.fromEntries(Object.entries(people).map(([id,{alerts,...rest}])=>[id,rest])),
+      setup:me.admin?{people:Object.fromEntries(Object.entries(people).map(([id,{alerts,photo,...rest}])=>[id,rest])),
         users:this.users,...this.catalog}:undefined};
   }
   action(uid,b){
@@ -300,6 +321,13 @@ export class Family {
       case 'openAlert':return this.openAlert(uid,b.id);
       case 'configure':
         check(admin,'Administrator required',403);this.configure(b.settings);break;
+      case 'photo':{
+        check(b.photo===''||validPhoto(b.photo),'Choose a smaller JPEG, PNG or WebP image.');
+        const profile={allow:false,push:false,...m};
+        if(b.photo)profile.photo=b.photo;else delete profile.photo;
+        const next={...this.cfg,people:{...this.cfg.people,[uid]:profile}};
+        this.put('family',next);this.cfg=next;break;
+      }
       case 'sharing':
         check(m?.tracker,'An administrator needs to link your phone first.');
         if(b.on===true){

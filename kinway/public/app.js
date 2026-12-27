@@ -1,7 +1,17 @@
 'use strict';
 const root=document.querySelector('#app'), demo=window.kinwayDemo;
-let data,tab=demo?'Drives':'Map',selected='',filter='',period=7,trips=[],trip=null,route=[],day='',timer,watch=null,pointAt=0,revision=0;
+let data,tab='Map',selected='',filter='',period=7,trips=[],trip=null,route=[],day='',timer,watch=null,pointAt=0,revision=0;
 const paths={
+ gear:'M19.1 8.2L19.8 10.0L21.9 10.3L21.9 13.7L19.8 14.0L19.7 14.3L18.9 16.1L20.2 17.8L17.8 20.2L16.1 18.9L15.8 19.1L14.0 19.8L13.7 21.9L10.3 21.9L10.0 19.8L9.7 19.7L7.9 18.9L6.2 20.2L3.8 17.8L5.1 16.1L4.9 15.8L4.2 14.0L2.1 13.7L2.1 10.3L4.2 10.0L4.3 9.7L5.1 7.9L3.8 6.2L6.2 3.8L7.9 5.1L8.2 4.9L10.0 4.2L10.3 2.1L13.7 2.1L14.0 4.2L14.3 4.3L16.1 5.1L17.8 3.8L20.2 6.2L18.9 7.9Z M15.6 12a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 1 1 7.2 0',
+ mail:'M7 4h10q5 0 5 5v6q0 5-5 5H7q-5 0-5-5V9q0-5 5-5ZM3.5 6l6 5q2.5 2 5 0l6-5',
+ up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
+ shield:'M12 2C9 4 5 5 3 5c0 10 2 14 9 17 7-3 9-7 9-17-2 0-6-1-9-3ZM9 12l2 2 4-5',
+ home:'M3 11l9-8 9 8m-16-1v11h5v-7h4v7h5V10',
+ pulse:'M2 12h5l3-8 4 16 3-8h5',layers:'M2 9l10-6 10 6-10 6L2 9Zm0 6 10 6 10-6',
+ buoy:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM5 5l4 4m6 6 4 4M5 19l4-4m6-6 4-4',
+ locate:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM12 1v3m0 16v3M1 12h3m16 0h3',
+ battery:'M4 6h13q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2Zm18 4v4M6 10v4m4-4v4m4-4v4',
+ addPerson:'M3 21v-2a7 6 0 0 1 14 0v2M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0m2 4h7m-3.5-3.5v7',
  Map:'M12 22C9 18 4 13 4 9a8 8 0 1 1 16 0c0 4-5 9-8 13Z M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  Drives:'M3 16v-5l3-7h12l3 7v5H3Zm0-5h18M6 15h2m8 0h2M5 16v4m14-4v4',
  History:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2',
@@ -11,7 +21,7 @@ const paths={
  back:'M20 12H4m7-7-7 7 7 7',fit:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M9 12h6m-3-3v6',
  next:'M9 5l7 7-7 7',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'};
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-const logo='<svg width="32" height="36" viewBox="0 0 32 36" fill="none"><path fill="#bcf3ce" fill-rule="evenodd" d="M16 34C11 28 2 21 2 14a14 14 0 1 1 28 0c0 7-9 14-14 20ZM16 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><circle cx="16" cy="14" r="4.2" fill="#ffb471"/></svg>';
+const logo='<svg width="32" height="36" viewBox="0 0 32 36" fill="none"><path fill="#7842ee" fill-rule="evenodd" d="M16 34C11 28 2 21 2 14a14 14 0 1 1 28 0c0 7-9 14-14 20ZM16 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><circle cx="16" cy="14" r="4.2" fill="#ff895a"/></svg>';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 const btn=(act,label,c='',key='')=>`<button type="button" class="${c}" data-act="${act}">${key?icon(key):''}${esc(label)}</button>`;
 const chip=(s,c='')=>`<span class="chip ${c}">${esc(s)}</span>`;
@@ -24,9 +34,9 @@ const ago=t=>Date.now()/1000-t<60?'Just now':Date.now()/1000-t<86400?dur(Date.no
 const unit=()=>data.settings.units, factor=()=>unit()==='km'?1:1.609344, speedUnit=()=>unit()==='km'?'km/h':'mph';
 const speed=v=>Math.round(v*3.6/factor()),dist=m=>(m/1000/factor()).toFixed(1);
 const member=id=>data.members.find(u=>u.id===id),self=()=>member(data.me.id);
-const color=u=>['#146b56','#b35033','#5456ab','#247393','#956034','#8a4273'][Math.max(0,data.members.indexOf(u))%6];
+const color=u=>['#7742dc','#be4d77','#166f91','#247962','#955528','#87468c'][Math.max(0,data.members.indexOf(u))%6];
 const initials=u=>u.name.trim().split(/\s+/).slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase();
-const avatar=u=>`<span class="avatar" style="--color:${color(u)}">${esc(initials(u))}</span>`;
+const avatar=u=>`<span class="avatar" style="--color:${color(u)}">${u.photo?`<img src="data:image/jpeg;base64,${esc(u.photo)}" alt="">`:esc(initials(u))}</span>`;
 const option=(v,s,current)=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(s)}</option>`;
 const heading=(title,sub,right='')=>`<div class="line"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="actions">${right}</div></div>`;
 const confirmHelp=()=>confirm('Post a help request to everyone in Kinway? Only members with push enabled may receive a phone alert. Emergency services will not be called.');
@@ -94,7 +104,7 @@ async function visitAlert(){
    if(rev!==revision||!data)return;
    if(fresh.me.id!==data.me.id){location.reload();return}
    if(!fresh.members.some(u=>u.id===alert.uid))throw Error('Member unavailable');
-   data=fresh;alertView=alert;
+   FamilyMap.close();data=fresh;alertView=alert;
    tab=alert.tab;trip=alert.trip||null;selected=alert.uid;filter='';route=[];viewport=null;
    const when=new Date((trip?.start??alert.t)*1000);
    day=new Date(+when-when.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -134,21 +144,10 @@ function status(u){
  if(!u.last)return 'Waiting for GPS';
  return (u.stale?'Last known · ':u.driving?'In transit · ':'')+(u.last.place||'Outside places');
 }
-function overview(){
- const u=member(selected),p=u?.last;
- return heading('Family map','Last reported positions · Updated every 15 seconds',quick())+
- `<div class="grid"><div class="stack">${mapBox()}
- ${u?`<div class="panel"><div class="line"><div><h2>${esc(u.name)}</h2><p>${esc(status(u))}</p></div>${btn('past','History','','History')}</div>
- ${p?`<p id="nearby"></p><p>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${Math.round(p.acc)} m · ${stamp(p.t)}</p>`:''}</div>`:''}
- <div class="panel"><div class="line"><h2>Recent activity</h2>${btn('nav:Family','See all','plain')}</div>${feed(4)}</div></div>
- <div class="stack"><div class="panel"><div class="line"><h2>Family members</h2>${btn('select:','Fit all','plain')}</div>
- ${data.members.map(v=>`<button class="item row ${selected===v.id?'chosen':''}" data-act="select:${v.id}">${avatar(v)}<span class="flex"><b>${esc(v.name)}${v.id===data.me.id?' (you)':''}</b><small>${esc(status(v))}</small><small>${v.last?ago(v.last.t):''}</small></span>${v.battery?chip(v.battery.v+'%',v.battery.v<=15?'alert':''):''}${icon('next')}</button>`).join('')}</div>
- <div class="panel"><h2>My location</h2><p>${self().sharing?'Your linked phone is sharing with everyone listed above.':'Sharing is off. Enable it in Settings after linking your phone.'}</p><div class="actions space">${self().sharing?btn('pause','Pause sharing')+btn('nav:Settings','Options','plain'):btn('nav:Settings',self().linked?'Review sharing':'Set up','primary')}</div></div>
- <div class="panel"><h2>Places</h2>${data.zones.map(z=>`<div class="item row">${icon('Map')}<span class="flex">${esc(z.name)}</span><small>${Math.round(z.radius)} m</small></div>`).join('')||empty('Choose Home Assistant zones in Settings.')}</div></div></div>`;
-}
+const overview=()=>FamilyMap.html();
 function family(){
  const u=self();
- return heading('Family','Private messages, check-ins and alerts',quick())+`<div class="grid"><div class="panel"><form class="actions" id="chat"><input class="flex" name="text" aria-label="Family message" placeholder="Message everyone…" required maxlength="400"><button class="primary">Send</button></form>${feed(120)}</div>
+ return heading('Safety','Private messages, check-ins and alerts',quick())+`<div class="grid"><div class="panel"><form class="actions" id="chat"><input class="flex" name="text" aria-label="Family message" placeholder="Message everyone…" required maxlength="400"><button class="primary">Send</button></form>${feed(120)}</div>
  <div class="stack"><div class="panel"><h2>Check-in timer</h2><p>${u.due?'Check in by '+stamp(u.due)+' to avoid an overdue alert.':'Let everyone know if you miss a check-in.'}</p>
  <div class="actions space">${u.due?btn('timer:0','Cancel timer'):`<select id="mins" aria-label="Timer duration">${[15,30,60,120,240].map(m=>option(m,dur(m*60),30)).join('')}</select>${btn('timer:start','Start timer','primary')}`}</div>
  ${data.members.filter(m=>m.due).map(m=>`<p>${esc(m.name)} · ${stamp(m.due)}</p>`).join('')}</div>
@@ -302,7 +301,11 @@ function settings(){
  const picker=(p,id,k,title,arr)=>`<label>${title}<select name="${id}-${k}">${option('','None',p[k])+[...new Set([...arr,p[k]])].filter(Boolean).map(v=>option(v,v,p[k])).join('')}</select></label>`;
  const card=['type: conditional','conditions:','  - condition: user','    users:',...data.members.map(u=>'      - '+JSON.stringify(u.id)),'card:','  type: button','  name: Kinway','  icon: mdi:map-marker-account','  tap_action:','    action: navigate','    navigation_path: '+data.appPath].join('\n');
  return heading('Settings',data.me.name+' · '+(data.me.admin?'Administrator':'Family member'))+
- `<div class="grid"><div class="stack">${PhoneAlerts.panel()}${s&&!demo?KinwayBackup.panel():''}${s?mapSettings():''}<div class="panel"><div class="line"><h2>My location</h2>${chip(status(me),me.sharing?'':'gray')}</div>
+ `<div class="grid"><div class="stack">${PhoneAlerts.panel()}
+ <div class="panel"><div class="row">${avatar(me)}<h2>My profile photo</h2></div>
+ <p>Everyone with Kinway access can see this photo, even when sharing is paused. Only a square thumbnail is saved in Kinway and its backups.</p>
+ <div class="actions space"><input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+ ${btn('photo',me.photo?'Change photo':'Choose photo','subtle')}${me.photo?btn('removePhoto','Remove photo'):''}</div></div>${s&&!demo?KinwayBackup.panel():''}${s?mapSettings():''}<div class="panel"><div class="line"><h2>My location</h2>${chip(status(me),me.sharing?'':'gray')}</div>
  <p>Everyone with access, including future members, can see shared locations, saved trips and messages. Pausing hides your last pin and stops new recording here. Home Assistant may still track your phone separately.</p>
  ${data.phone?'<p>Linked phone · '+esc(data.phone)+'</p>':''}
  ${data.eventAlias&&data.phone?`<details><summary>Home Assistant events · ${data.events?'On':'Off'}</summary>
@@ -312,7 +315,7 @@ function settings(){
  ${data.canPush&&me.sharing?'<div class="space" id="locatePhone" '+(data.push?'':'hidden')+'>'+btn('locate','Request my phone location','subtle','Map')+'</div>':''}
  <div class="actions space">${!me.linked?'Ask an administrator to link your phone below.':me.sharing?btn('hour','Pause 1 hour')+btn('pause','Pause indefinitely'):btn('share','Start sharing','primary')}</div>
  ${me.sharing?`<details><summary>Extra foreground GPS</summary><p>Use only while parked or as a passenger. Uses this device while the page is open and awake. Requires location permission and a secure connection. Browser or iOS restrictions may interrupt recording.</p><div class="actions space">${btn('gps',watch===null?'Start foreground GPS':'Stop foreground GPS','subtle')}</div></details>`:''}
- <details><summary>Delete my records</summary><p>Stops sharing and clears your locations, trips, timer and posts in Kinway. Backups, exports and Home Assistant data are separate.</p><div class="space">${btn('erase:'+me.id,'Erase my data','danger')}</div></details></div>
+ <details><summary>Delete my records</summary><p>Stops sharing and clears your profile photo, locations, trips, timer and posts in Kinway. Backups, exports and Home Assistant data are separate.</p><div class="space">${btn('erase:'+me.id,'Erase my data','danger')}</div></details></div>
  ${s?`<form id="setup" class="stack"><div class="panel"><h2>Access & phones</h2><p>Administrators always have access. Allow only trusted users. Assign each consenting person their own GPS tracker. Changing sensors pauses their sharing.</p>
  ${s.users.map(u=>{const p=s.people[u.id]||{};return `<details open><summary>${esc(u.name)} · ${u.admin?'Admin':p.allow?'Allowed':'Blocked'} · ${u.id.slice(-6)}</summary>
  ${u.admin?'':`<label class="check space"><input type="checkbox" name="${u.id}-allow" ${p.allow?'checked':''}>Allow access to Kinway</label>`}
@@ -351,14 +354,16 @@ function settings(){
 }
 function render(){
  if(!data)return;
- root.innerHTML=(demo?'<div class="strip">Interactive sample · Fictional trips and locations · Changes reset on reload</div>':'')+
- `<header><div><div class="brand">${logo}Kinway</div><nav>${['Map','Drives','History','Family','Settings'].map(n=>btn('nav:'+n,n,tab===n?'active':'',n)).join('')}</nav><div class="who">${avatar(self())}<span class="flex">${esc(self().name)}</span></div></div></header><main>
+ const scroll=root.querySelector('#familyList')?.scrollTop||0;
+ root.classList.toggle('on-map',tab==='Map');
+ root.innerHTML=(demo?'<div class="strip">Kinway preview · Fictional family · Resets on reload</div>':'')+
+ `<header><div><div class="brand">${logo}Kinway</div><nav>${[['Map','Family','Map'],['Drives','Driving','Drives'],['Family','Safety','shield'],['History','History','History'],['Settings','Settings','gear']].map(([n,label,k])=>btn('nav:'+n,label,tab===n?'active':'',k)).join('')}</nav><div class="who">${btn('nav:Settings','Settings','mobile-settings','gear')}${avatar(self())}<span class="flex">${esc(self().name)}</span></div></div></header><main>
  ${notificationBanner()}
  ${data.eventError&&data.events?'<div class="notice">An automation event failed recently. Check your Home Assistant connection.</div>':''}
  ${data.pushError?'<div class="notice">A notification request failed recently. Check your phone settings.</div>':''}
  ${watch!==null?'<div class="notice">Foreground GPS is on. Stop it in Settings.</div>':''}
  ${({Map:overview,Drives:trip?detail:drives,Family:family,History:trip?detail:history,Settings:settings})[tab]()}</main>`;
- PhoneAlerts.init();
+ FamilyMap.init(scroll);PhoneAlerts.init();
  if(!demo)KinwayBackup.init();
  initMaps();Reports.init();drawMap();
 }
@@ -401,9 +406,12 @@ root.onclick=async e=>{
  try{
  switch(act){
    case 'dayView':leaveAlert();trip=null;viewport=null;await view();break;
-   case 'nav':leaveAlert();tab=v;trip=null;selected='';window.scrollTo(0,0);data=await api();await view();break;
-   case 'select':leaveAlert();selected=v;viewport=null;render();break;
-   case 'past':leaveAlert();tab='History';day=localDay();await view();break;
+   case 'toggle':case 'section':case 'collapse':case 'layer':case 'layers':FamilyMap.action(act,v);break;
+   case 'photo':root.querySelector('#photo').click();break;
+   case 'removePhoto':await change({type:'photo',photo:''},'Photo removed');break;
+   case 'maps':case 'manage':case 'nav':FamilyMap.close();leaveAlert();tab=act==='nav'?v:'Settings';trip=null;selected='';window.scrollTo(0,0);data=await api();await view();if(act!=='nav')root.querySelector(act==='manage'?'#setup':'#mapsPanel')?.scrollIntoView();break;
+   case 'select':FamilyMap.close();leaveAlert();selected=v;viewport=null;render();break;
+   case 'past':FamilyMap.close();leaveAlert();tab='History';day=localDay();await view();break;
    case 'trip':trip=trips[+v];window.scrollTo(0,0);await view();break;
    case 'role':await api({type:'role',t:trip.start,role:v});trip.role=v;render();break;
    case 'in':case 'out':case 'fit':zoomMap(act);break;
@@ -425,6 +433,13 @@ root.onclick=async e=>{
 };
 root.onchange=async e=>{
  const {id,value}=e.target;
+ if(id==='photo'){
+   const file=e.target.files[0];e.target.value='';
+   if(!file||!confirm('Share this profile photo with everyone in Kinway?'))return;
+   try{const jpeg=await profilePhoto(file);await change({type:'photo',photo:jpeg.split(',')[1]},'Profile photo saved')}
+   catch(err){toast(err.message)}
+   return;
+ }
  if(id==='person'){if(tab==='Drives')filter=value;else selected=value}
  else if(id==='period')period=+value;
  else if(id==='day'&&value)day=value;
@@ -500,7 +515,7 @@ function drawMap(){
    let a=1,b=0,c=1,d=0;
    for(const [x,y] of xy){a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)}
    cx=(a+b)/2;cy=(c+d)/2;
-   const scale=Math.min((w-120)/(256*(b-a)),(h-115)/(256*(d-c)));
+   const scale=Math.min(Math.max(1,w-(live?168:120))/(256*(b-a)),Math.max(1,h-(live?330:115))/(256*(d-c)));
    z=!points.length&&!data.zones.length?Math.min(8,data.atlas.max):Math.max(0,Math.min(16,Math.floor(Math.log2(scale))));
  }
  function paint(){
@@ -508,8 +523,8 @@ function drawMap(){
    const scale=256*2**z;
    const pos=p=>{const [x,y]=project(p);return [(x-cx)*scale+w/2,(y-cy)*scale+h/2]};
    const mpp=40075017/scale/Math.cosh(Math.PI*(1-2*cy));
-   ctx.fillStyle='#e6eee6';ctx.fillRect(0,0,w,h);
-   ctx.strokeStyle='#cfdfd3';ctx.lineWidth=1;
+   ctx.fillStyle='#edeef5';ctx.fillRect(0,0,w,h);
+   ctx.strokeStyle='#daddea';ctx.lineWidth=1;
    for(let i=(w/2-cx*scale)%48;i<w;i+=48){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,h);ctx.stroke()}
    for(let i=(h/2-cy*scale)%48;i<h;i+=48){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(w,i);ctx.stroke()}
    if(data.atlas&&coords.length){
@@ -525,20 +540,12 @@ function drawMap(){
      s=s.slice(0,26);const r=ctx.measureText(s).width/2+8;
      ctx.beginPath();ctx.roundRect(x-r,y-11,r*2,22,8);ctx.fillStyle=bg;ctx.fill();ctx.fillStyle=col;ctx.fillText(s,x,y+4);
    }
-   for(const zone of data.zones){
-     const [x,y]=pos(zone);circle(x,y,Math.max(5,zone.radius/mpp),'#389b6925','#41956e',1.5);
-     if(live)label(x,y+31,zone.name);
+   if(!live||FamilyMap.zones)for(const zone of data.zones){
+     const [x,y]=pos(zone);circle(x,y,Math.max(5,zone.radius/mpp),'#9154f325','#935ee4',1.5);
+     if(live)label(x,y+26,zone.name,'#6636ae');
    }
    if(live){
-     const pins=[];
-     for(const u of people.slice().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected))){
-       let [x,y]=pos(u.last);
-       circle(x,y,Math.min(110,Math.max(26,u.last.acc/mpp)),color(u)+'23');
-       while(pins.some(([i,j])=>Math.hypot(x-i,y-j)<43))x+=46;
-       pins.push([x,y]);circle(x,y,20,color(u),'white',3);
-       ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 14px Segoe UI, sans-serif';ctx.fillText(initials(u),x,y+5);
-       label(x,y-36,u.name+(u.stale?' · stale':''));
-     }
+     FamilyMap.position(people,pos,ctx,w,h,mpp,circle);
    }else if(points.length){
     ctx.lineCap='round';ctx.lineJoin='round';
     for(const [stroke,width] of [['white',7],['#197763',3.8]]){
@@ -564,8 +571,8 @@ function drawMap(){
     }
     replay?.draw(pos,circle,label);
    }
-   if(!points.length)label(w/2,h/2,live?'Waiting for shared GPS':'No GPS for this date');
-   if(coords.length){
+   if(!points.length)label(w/2,h/2,live?self().linked?'Waiting for shared GPS':'Link a phone in Settings':'No GPS for this date');
+   if(coords.length&&!live){
      const n=10**Math.floor(Math.log10(mpp*100)),len=[5,2,1].find(i=>i*n<=mpp*100)*n;
      ctx.strokeStyle='#38564e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(20,19);ctx.lineTo(20+len/mpp,19);ctx.stroke();
      ctx.fillStyle='#29493e';ctx.font='12px Segoe UI, sans-serif';ctx.textAlign='left';ctx.fillText(len>=1000?len/1000+' km':len+' m',20,35);
@@ -582,14 +589,33 @@ function drawMap(){
    else {z=Math.min(19,Math.max(0,z+(act==='in'?1:-1)));viewport={key,cx,cy,z}}
    paint();
  };
- canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,cx,cy]};
+ const fingers=new Map();
+ function gesture(){
+   const [a,b]=fingers.values(),r=canvas.getBoundingClientRect();
+   const x=(b?(a.x+b.x)/2:a.x)-r.left-w/2,y=(b?(a.y+b.y)/2:a.y)-r.top-h/2;
+   return {x,y,span:b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):0};
+ }
+ function startGesture(){
+   canvas.classList.toggle('moving',fingers.size>0);
+   down=fingers.size?{...gesture(),cx,cy,z}:null;
+ }
+ canvas.onpointerdown=e=>{
+   canvas.setPointerCapture(e.pointerId);
+   fingers.set(e.pointerId,e);startGesture();
+ };
  canvas.onpointermove=e=>{
-   if(!down)return;
-   cx=Math.min(1,Math.max(0,down[2]+(down[0]-e.clientX)/(256*2**z)));
-   cy=Math.min(1,Math.max(0,down[3]+(down[1]-e.clientY)/(256*2**z)));
+   if(!down||!fingers.has(e.pointerId))return;
+   fingers.set(e.pointerId,e);
+   const g=gesture();
+   // Keep the geographic point between both fingers anchored as zoom changes.
+   if(down.span)z=Math.min(19,Math.max(0,down.z+Math.round(Math.log2(g.span/down.span))));
+   const pan=(c,a,b)=>Math.min(1,Math.max(0,c+a/(256*2**down.z)-b/(256*2**z)));
+   cx=pan(down.cx,down.x,g.x);cy=pan(down.cy,down.y,g.y);
    viewport={key,cx,cy,z};paint();
  };
- canvas.onpointerup=canvas.onpointercancel=()=>{down=null};
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+   if(fingers.delete(e.pointerId))startGesture();
+ };
  resize=new ResizeObserver(size);resize.observe(canvas);size();
 }
 async function poll(){
@@ -603,7 +629,7 @@ async function poll(){
   if(data.me.admin!==fresh.me.admin||data.members.map(m=>m.id).join()!=fresh.members.map(m=>m.id).join()){
     leaveAlert();data=fresh;tab='Map';trip=null;filter='';selected='';await view();return;
   }
-  if(tab==='Settings'||document.activeElement?.matches('input,textarea,select'))return;
+  if(root.querySelector('canvas.moving')||FamilyMap.dragging||tab==='Settings'||document.activeElement?.matches('input,textarea,select'))return;
   const changed=data.mapVersion!==fresh.mapVersion;data=fresh;
   if(changed||tab==='Map'||tab==='Family')render();
  }catch(e){toast('Could not refresh. '+e.message)}
