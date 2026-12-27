@@ -65,7 +65,7 @@ export function atlas(folder,managed){
 export function identify(peer,headers,family){
   const uid=headers['x-remote-user-id'];
   check(peer==='172.30.32.2'&&typeof uid==='string'&&/^[a-f0-9]{32}$/.test(uid)&&family.access(uid),
-    'Access denied. Ask a Home Assistant administrator to enable your account in Kinway.',403);
+    'Access denied. Ask a Home Assistant administrator to enable your account in HA Family Tracker.',403);
   return uid;
 }
 export function web(family,ha,fixedMap,manager,transferFolder){
@@ -92,6 +92,7 @@ export function web(family,ha,fixedMap,manager,transferFolder){
       }:null,eventError:ha.eventWarning?.(),pushError:ha.warning()}:v);
       if(req.method==='GET'){
         if(files.has(path))return reply(...files.get(path));
+        if(path==='/positions')return reply(JSON.stringify(family.positions(uid)));
         if(path==='/state')return reply(pack(family.snapshot(uid)));
         const match=path.match(/^\/tile\/(\d{1,2})\/(\d{1,8})\/(\d{1,8})$/);
         if(match&&map){

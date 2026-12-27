@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Family,now} from '../family.mjs';
 import {identify,offline,web} from '../http.mjs';
 import {connect} from '../home.mjs';
-import {fix,hits,distance,step} from '../drive.mjs';
+import {fix,hits,distance,step,movement} from '../drive.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -48,6 +48,56 @@ test('Profile photos belong to the signed-in account and follow access and delet
  }finally{f.db.close()}
 });
 const pt=(m,t,s=15)=>({t,lat:42+m/111195,lon:-80,acc:5,s});
+test('Live motion uses fresh GPS only and keeps estimates out of recorded samples',()=>{
+ const f=make(),t=now();
+ try{
+   const live=(at=t)=>f.positions(A,at).members.find(u=>u.id===B);
+   assert.throws(()=>f.positions(C),/Access denied/);
+   assert.equal(f.accept(B,pt(0,t-17,1.35)),true);
+   assert.deepEqual(live().motion,{kind:'walking',speed:1.35,estimated:false});
+   assert.equal(f.accept(B,pt(15,t-7,null)),true);
+   assert.equal(live().motion.kind,'walking');assert.equal(live().motion.estimated,true);
+   assert.equal(f.route(B,t-20,t).at(-1).s,null);
+   f.accept(B,pt(100,t,13));
+   assert.deepEqual(live().motion,{kind:'vehicle',speed:13,estimated:false});
+   assert.equal(live(t+30).motion,null);
+   assert.equal(live(t+30).last.t,t);
+   assert.equal('photo' in live(),false);assert.equal('name' in live(),false);
+   f.action(B,{type:'sharing',on:false});
+   assert.equal(live().last,null);assert.equal(live().motion,null);
+ }finally{f.db.close()}
+});
+test('Frequent short steps without phone speed can accumulate enough distance for walking',()=>{
+ const f=make(),t=now();
+ try{
+   for(let j=0;j<=6;j++)f.accept(B,pt(j*3,t-14+j*2,null));
+   const read=()=>f.positions(A).members.find(m=>m.id===B).motion;
+   assert.equal(read()?.kind,'walking');assert.equal(read()?.estimated,true);
+   f.accept(B,pt(18,t,null));assert.equal(read(),null);
+ }finally{f.db.close()}
+});
+test('GPS drift, missing speed, poor accuracy and slow vehicles do not create walking badges',()=>{
+ const a=pt(0,10);
+ assert.equal(movement(a,pt(3,15,null)),null);
+ assert.equal(movement(a,pt(90,60,null)),null);
+ assert.equal(movement(a,{...pt(8,14,2),acc:90}),null);
+ assert.equal(movement(a,pt(0,12,0),true),null);
+ assert.equal(movement(a,pt(6,15,1.3),true).kind,'vehicle');
+ assert.equal(movement(a,pt(12,13,4)).kind,'moving');
+ assert.equal(movement(a,pt(100,17,null)).kind,'vehicle');
+});
+test('Theme belongs to the caller and survives settings changes and restart',()=>{
+ const f=make();
+ try{
+   assert.equal(f.snapshot(A).theme,'violet');
+   assert.throws(()=>f.action(B,{type:'theme',theme:'not-a-theme'}),/available theme/);
+   f.action(B,{type:'theme',theme:'forest',uid:A});
+   const admin=f.snapshot(A);assert.equal(admin.theme,'violet');
+   assert.equal(admin.setup.people[B].theme,undefined);
+   f.action(A,{type:'configure',settings:{...admin.settings,people:admin.setup.people}});
+   f.reload();assert.equal(f.snapshot(B).theme,'forest');
+ }finally{f.db.close()}
+});
 const simulate=f=>{
  const t=now()-180;
  for(const [i,v] of [0,16,32,15,16].entries())f.accept(B,pt(i*90,t+i*5,v));
@@ -175,7 +225,7 @@ test('Real loopback requests cannot access ingress even with a user header',asyn
  const server=web(make(),{ready:()=>true,warning:()=>false});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
- for(const path of ['/','/state','/app.js','/family-map.js','/action','/tile/0/0/0']){
+ for(const path of ['/','/state','/positions','/app.js','/family-map.js','/action','/tile/0/0/0']){
  const r=await fetch('http://127.0.0.1:'+server.address().port+path,{headers:{'X-Remote-User-Id':A}});
  assert.equal(r.status,403);
  }

@@ -16,7 +16,7 @@ const tables=Object.keys(schema);
 const magic=Buffer.from('KINWAY01'), chunk=384*1024, maxFile=512*1024**2;
 const passKey=(password,salt)=>promisify(scrypt)(password,salt,32,{N:32768,r:8,p:1,maxmem:64*1024**2});
 const isId=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
-const valid=x=>check(x,'Invalid or unsupported Kinway backup.');
+const valid=x=>check(x,'Invalid or unsupported HA Family Tracker backup.');
 const isTime=x=>Number.isSafeInteger(x)&&x>=0&&x<1e11;
 const string=x=>typeof x==='string';
 function checkTrip(d,t){
@@ -225,7 +225,7 @@ export function transfers(family,maps,base){
         return {id:s.id,size:s.size,counts:meta.counts,time:meta.time};
       }
       if(b.op==='upload'){
-        check(Number.isInteger(b.size)&&b.size>52&&b.size<=maxFile,'Select a Kinway backup up to 512 MiB.');
+        check(Number.isInteger(b.size)&&b.size>52&&b.size<=maxFile,'Select a HA Family Tracker backup up to 512 MiB.');
         const {bavail,bsize}=statfsSync(s.folder);
         check(bavail*bsize>b.size*2+32*1024**2,'Free more space on the Home Assistant host first.',507);
         s.size=b.size;

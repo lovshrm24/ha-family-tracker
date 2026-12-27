@@ -76,7 +76,7 @@ export class MapManager{
          this.job.phase='installed';
        }else if(this.job.phase!=='error')this.job={id,phase:'error',message:'Download interrupted. Retry when ready.'};
        this.cleanup();
-     }catch{this.job={id,phase:'error',message:'Could not activate the map. Check disk space and restart Kinway.'}}
+     }catch{this.job={id,phase:'error',message:'Could not activate the map. Check disk space and restart HA Family Tracker.'}}
      this.worker=null;
    });
    return this.status();

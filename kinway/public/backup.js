@@ -11,7 +11,7 @@ const KinwayBackup=(()=>{
  async function post(body){
    const r=await fetch('backup',{method:'POST',headers:{'Content-Type':'application/json','X-Kinway':'1'},
      body:JSON.stringify(body),redirect:'error',cache:'no-store'});
-   if(!r.ok)throw Error((await r.text()).slice(0,200)||'Transfer failed. Reopen Kinway and retry.');
+   if(!r.ok)throw Error((await r.text()).slice(0,200)||'Transfer failed. Reopen HA Family Tracker and retry.');
    return r.json();
  }
  const count=(n,one,many)=>n.toLocaleString()+' '+(n===1?one:many);
@@ -45,7 +45,7 @@ const KinwayBackup=(()=>{
        let binary='';
        for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
        ({offset}=await post({op:'write',id,offset,data:btoa(binary)}));
-       progress('Uploading to this Kinway installation',offset,file.size);
+       progress('Uploading to this HA Family Tracker installation',offset,file.size);
      }
    }
    function preview(v){
@@ -55,7 +55,7 @@ const KinwayBackup=(()=>{
        ${v.missing?'<p class="notice">'+v.missing+' accounts missing from Home Assistant. Their history will remain unavailable.</p>':''}</div>
        <div><b>Offline maps to check</b><p>${esc(v.maps.join(', ')||'No downloaded regions listed')}</p>
        ${v.maps.length?'<small>Save this list. Download missing regions in Settings after restoring.</small>':''}</div>
-       <div class="notice">This replaces all Kinway records in this installation. It can restore old access and deleted history. Sharing pauses for everyone, automation events turn off and check-in timers reset. Review permissions with your family before proceeding.</div>
+       <div class="notice">This replaces all HA Family Tracker records in this installation. It can restore old access and deleted history. Sharing pauses for everyone, automation events turn off and check-in timers reset. Review permissions with your family before proceeding.</div>
        ${v.recovery?`<div><b>Current installation</b><p>${summary(v.recovery.counts)}</p>
        <p>Save a recovery copy with the same password before replacing these records. New activity here will invalidate this preview.</p>
        <div class="actions space">${btn('recovery','Download recovery copy','','download')}</div></div>`:''}
@@ -81,7 +81,7 @@ const KinwayBackup=(()=>{
          if(action==='cancel')return;
          const create=action==='create';
          box.innerHTML=`<div class="stack space">
-          ${create?'':'<label>Kinway backup<input type="file" id="backupFile" accept=".kinway,application/octet-stream"></label>'}
+          ${create?'':'<label>HA Family Tracker backup<input type="file" id="backupFile" accept=".kinway,application/octet-stream"></label>'}
           <label>${create?'New password · at least 12 characters':'Backup password'}<input type="password" maxlength="512" autocomplete="off" id="key"></label>
           ${create?'<label>Confirm password<input type="password" maxlength="512" autocomplete="off" id="repeatKey"></label>':''}
           <div class="actions">${create?btn('download','Download encrypted backup','primary','download'):btn('preview','Preview backup','primary')}${btn('cancel','Cancel','plain')}</div></div>`;
@@ -94,7 +94,7 @@ const KinwayBackup=(()=>{
            if(password!==val('repeatKey'))return note('The passwords do not match.');
            note('Preparing encrypted backup…');
            const info=await post({op:'export',password});id=info.id;
-           await download(info.size,'Kinway');
+           await download(info.size,'HA Family Tracker');
            id=null;box.innerHTML='';
            note(summary(info.counts)+'. Check your Downloads folder. Preview the saved file before switching installations.');
          }else{
@@ -105,7 +105,7 @@ const KinwayBackup=(()=>{
            preview(await post({op:'preview',id,password}));note('Preview only. No records changed. Expires after 15 minutes of inactivity.');
          }
        }else if(action==='recovery'){
-         await download(+target.dataset.size,'Kinway-before-restore');
+         await download(+target.dataset.size,'HA Family Tracker-before-restore');
          target.remove();box.querySelector('#confirmBox').hidden=false;
          note('Verify the recovery file is saved before continuing.');
        }else if(action==='commit'){

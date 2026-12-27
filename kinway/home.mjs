@@ -28,7 +28,7 @@ export function connect(family,token,Socket=WebSocket,lookup=appPath,post=publis
   }
   function payload(message,id){
     const url=path&&id?path+'/open/'+id:null;
-    return {title:'Kinway',message,...(url?{data:{url,clickAction:url}}:{})};
+    return {title:'HA Family Tracker',message,...(url?{data:{url,clickAction:url}}:{})};
   }
   let pushError=0,eventError=0;
   const ready=()=>connected&&verified>now()-95&&lastPong>now()-60;
@@ -114,7 +114,7 @@ export function connect(family,token,Socket=WebSocket,lookup=appPath,post=publis
       const timeout=setTimeout(()=>resolve(false),7000);
       const id=family.alertLink(uid,uid,'test',now());
       request('call_service',{domain:'notify',service:p.notify,service_data:payload(
-        path?'Test received. Tap to review your notification settings.':'Test received. Kinway is waiting for its app address.',id)},
+        path?'Test received. Tap to review your notification settings.':'Test received. HA Family Tracker is waiting for its app address.',id)},
         (_,ok)=>{clearTimeout(timeout);resolve(ok)});
     });
   }

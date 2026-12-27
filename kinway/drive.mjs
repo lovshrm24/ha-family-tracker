@@ -12,6 +12,23 @@ export function fix(a,t) {
       Math.abs(lon)>180 || acc<=0 || acc>100 || (!lat && !lon)) return null;
   return {lat,lon,acc,t,s:Number.isFinite(speed)&&speed>=0&&speed<=75?speed:null};
 }
+// For the map only. Never replace measured samples in reports or automations.
+export function movement(a,p,driving=false){
+  if(!p||p.acc>40)return null;
+  let speed=p.s;
+  const estimated=speed==null;
+  if(estimated){
+    if(!a||a.acc>40||p.t-a.t<2||p.t-a.t>30)return null;
+    const metres=distance(a,p);
+    if(metres<Math.max(5,a.acc+p.acc))return null;
+    speed=metres/(p.t-a.t);
+  }
+  if(!Number.isFinite(speed)||speed<0.65||speed>75)return null;
+  let kind='moving';
+  if(driving||speed>=6.7)kind='vehicle';
+  else if(speed<=2.15&&p.acc<=20&&(!estimated||a.acc<=20))kind='walking';
+  return {kind,speed,estimated};
+}
 export function hits(p,zones,previous=[]) {
   return zones.filter(z=>distance(p,z)<=z.radius+(previous.includes(z.id)?1:-1)*Math.min(p.acc,z.radius*.45))
     .sort((a,b)=>a.radius-b.radius).map(z=>z.id);

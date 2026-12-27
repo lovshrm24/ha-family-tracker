@@ -8,7 +8,7 @@ template:
           member: "driver_one"
           kind: trip_ended
     sensor:
-      - name: Kinway last trip distance
+      - name: HA Family Tracker last trip distance
         unique_id: kinway_driver_one_last_distance
         unit_of_measurement: km
         state: "{{ trigger.event.data.distance_km }}"
@@ -19,7 +19,7 @@ template:
           acceleration_events: "{{ trigger.event.data.acceleration }}"
           high_speed_events: "{{ trigger.event.data.speed }}"
           gps_reliability: "{{ trigger.event.data.gps }}"
-      - name: Kinway last trip driving score
+      - name: HA Family Tracker last trip driving score
         unique_id: kinway_driver_one_last_score
         availability: "{{ trigger.event.data.score is not none }}"
         state: "{{ trigger.event.data.score }}"

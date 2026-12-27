@@ -1,3 +1,10 @@
+# 0.9.0
+
+- Kinway is now HA Family Tracker in the app store, sidebar, web interface and new phone notifications. The installation ID, repository, data and links stay the same.
+- See a car, walking footprints or other movement with speed in km/h or mph on the Family map. Estimated speeds carry ≈. Movement does not identify the driver.
+- Refresh shared positions every two seconds while the map is visible. Animate between recent fixes and clear motion after 30 seconds without a new reading. Actual updates depend on the phone.
+- Choose from six color themes per account in Settings. Your choice is included in backups.
+
 # 0.8.0
 
 - Open a full-screen Family map with a pull-up panel on phones and a side panel on larger screens. See people, places and activity, filter map layers and pinch to zoom.

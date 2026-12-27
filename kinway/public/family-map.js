@@ -7,7 +7,15 @@ const FamilyMap=(()=>{
  const control=(action,label,key,extra='')=>`<button type="button" class="float" data-act="${action}" title="${label}" aria-label="${label}" ${extra}>${icon(key)}</button>`;
  const battery=u=>u.battery?`<span class="charge ${u.battery.v<=15?'low':''}" title="Battery reported ${esc(stamp(u.battery.t))}">${icon('battery')}${esc(u.battery.v)}%</span>`:'';
  const face=u=>`<span class="portrait">${avatar(u)}${battery(u)}</span>`;
- const place=u=>u.last?.place&&!u.stale&&!u.driving&&u.sharing?'At '+u.last.place:status(u);
+ function mode(u){
+   const m=u.motion;
+   if(!m||!u.sharing||!u.last||u.stale||Date.now()-u.last.t*1000>=30000)return null;
+   const value=(m.estimated?'≈':'')+speed(m.speed)+' '+speedUnit();
+   if(m.kind==='walking')return {icon:'walk',label:'Walking · '+value,value};
+   if(m.kind==='vehicle')return {icon:'Drives',label:'In vehicle · '+value,value};
+   return {icon:'locate',label:'Moving · '+value,value};
+ }
+ const place=u=>mode(u)?.label||(u.last?.place&&!u.stale&&!u.driving&&u.sharing?'At '+u.last.place:status(u));
  const last=u=>u.last?'Updated '+ago(u.last.t).replace('Just now','just now'):'';
  const summary=()=>{
    const n=data.members.filter(m=>m.last).length,total=data.members.length;
@@ -36,11 +44,16 @@ const FamilyMap=(()=>{
      ${u?`<div class="focus-person"><div class="row">${face(u)}<div class="flex"><b>${esc(u.name)}</b><p>${esc(place(u))}</p></div>${btn('past','History','subtle','History')}</div>
       ${p?`<p id="nearby"></p><small>${stamp(p.t)} · ±${Math.round(p.acc)} m</small><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small>`:''}</div>`:''}
      <div class="people-card">${rows()}</div>
+     <p class="motion-note">Activity is estimated from GPS. A vehicle icon can include passengers. ≈ marks an estimated speed.</p>
      <div class="privacy"><div class="row">${icon('shield')}<div class="flex"><b>My location</b><small>${self().sharing?'Sharing with this family':esc(status(self()))}</small></div>
      ${self().sharing?btn('pause','Pause'):btn('nav:Settings',self().linked?'Options':'Set up','primary')}</div></div>
      ${!data.atlas?(data.setup?btn('maps','Get offline maps','wide-link','download'):'<p>Ask an administrator to download an offline map.</p>'):''}
     </div>
    </section>`;
+ }
+ function motionBadge(u){
+   const m=mode(u);
+   return m?`<span class="motion ${m.icon}" title="${esc(m.label)} · Estimated activity">${icon(m.icon)}${m.value}</span>`:'';
  }
  function html(){
    const visible=data.members.filter(u=>u.last);
@@ -48,7 +61,7 @@ const FamilyMap=(()=>{
    return `<div class="family-map ${expanded?'expanded':''}">
    <div class="map live"><canvas aria-label="Last reported family locations. North is up."></canvas>
     <div class="pins">${visible.map(u=>`<button type="button" class="pin ${u.id===lead?'lead':''} ${u.stale?'stale':''}" data-act="select:${esc(u.id)}" aria-label="${esc(u.name+' · '+place(u)+' · '+last(u))}">
-     ${avatar(u)}${u.id===lead?`<span class="bubble">${icon(u.driving?'Drives':u.last.place?'home':'Map')}<span><b>${esc(u.name)}</b><small>${esc(place(u))} · ${esc(ago(u.last.t))}</small></span></span>`:''}</button>`).join('')}</div>
+     ${avatar(u)}${motionBadge(u)}${u.id===lead?`<span class="bubble">${icon(mode(u)?.icon||(u.last.place?'home':'Map'))}<span><b>${esc(u.name)}</b><small>${esc(mode(u)?mode(u).label.split(' · ')[0]:place(u))} · ${esc(ago(u.last.t))}</small></span></span>`:''}</button>`).join('')}</div>
     <div class="map-head">${control('nav:Settings','Settings','gear')}
      <button class="float circle-title" data-act="toggle">Family ${icon('down')}</button>${control('nav:Family','Messages and alerts','mail')}</div>
     <div class="tools">${control('layers','Map layers','layers','aria-expanded="'+layers+'"')}
@@ -60,7 +73,7 @@ const FamilyMap=(()=>{
     <div class="legend"><span id="coverage"></span>${esc(data.tiles||'Private grid · No street tiles')}</div>
    </div>${panel()}</div>`;
  }
- function position(people,pos,ctx,w,h,mpp,circle){
+ function position(people,pos,ctx,w,h,mpp,circle,previous){
    const pins=root.querySelector('.pins').children;
    const taken=[];
    // Offset colliding labels only. A leader line points to the recorded fix.
@@ -70,8 +83,8 @@ const FamilyMap=(()=>{
      const [x,y]=pos(u.last),pin=pins[i];
      if(accuracy)circle(x,y,Math.min(110,Math.max(8,u.last.acc/mpp)),color(u)+'26',color(u)+'65');
      let px=x,py=y;
-     for(let k=0;k<people.length*6&&taken.some(([a,b])=>Math.hypot(px-a,py-b)<52);k++){
-       const a=k*Math.PI/3,r=56*(1+Math.floor(k/6));
+     for(let k=0;k<people.length*6&&taken.some(([a,b])=>Math.hypot(px-a,py-b)<(mode(u)?84:52));k++){
+       const a=k*Math.PI/3,r=mode(u)?88:56*(1+Math.floor(k/6));
        px=x+r*Math.cos(a);py=y+r*Math.sin(a);
      }
      if(px!==x||py!==y){
@@ -80,6 +93,15 @@ const FamilyMap=(()=>{
      }
      taken.push([px,py]);
      pin.style.left=px+'px';pin.style.top=py+'px';
+     const prior=previous?.find(a=>a.id===u.id)?.last;
+     // Move only between two recent measured positions and never extrapolate.
+     if(prior&&!u.stale&&u.last.acc<=40&&Date.now()/1000-u.last.t<30&&u.last.t>prior.t&&u.last.t-prior.t<=30&&prior.acc<=40&&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches){
+       const [ox,oy]=pos(prior),dx=ox-x,dy=oy-y;
+       if(Math.hypot(dx,dy)>.15&&Math.hypot(dx,dy)<Math.min(w,h)*.7)
+         pin.animate([{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],
+           {duration:Math.min(1650,(u.last.t-prior.t)*900),easing:'linear'});
+     }
      const bubble=pin.querySelector('.bubble');
      if(bubble)bubble.style.setProperty('--shift',Math.max(104-px,Math.min(0,w-104-px))+'px');
    }

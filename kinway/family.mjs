@@ -2,7 +2,7 @@ import './public/metrics.js';
 import {validAlerts,permitted,choices,notificationText} from './notifications.mjs';
 import {randomBytes} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {distance,fix,hits,step,gap,parked} from './drive.mjs';
+import {distance,fix,hits,movement,step,gap,parked} from './drive.mjs';
 
 export const now=()=>Math.floor(Date.now()/1000);
 export function check(ok,message='Invalid request',status=400){
@@ -25,9 +25,11 @@ function validPhoto(s){
   }
   return false;
 }
+const themes=['violet','ocean','forest','rose','amber','slate'];
+const profileDefaults={allow:false,push:false,tracker:'',battery:'',screen:'',notify:''};
 export function validProfile(p){
   const range=(v,a,b)=>v==null||Number.isFinite(v)&&v>=a&&v<=b;
-  return (p.photo==null||validPhoto(p.photo))&&validAlerts(p.alerts)&&range(p.limit,20,250)&&range(p.accel,1,10)&&range(p.brake,1,10)&&
+  return (p.theme==null||themes.includes(p.theme))&&(p.photo==null||validPhoto(p.photo))&&validAlerts(p.alerts)&&range(p.limit,20,250)&&range(p.accel,1,10)&&range(p.brake,1,10)&&
     (p.alias==null||p.alias===''||typeof p.alias==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(p.alias))&&
     (p.events==null||typeof p.events==='boolean')&&(!p.events||!!p.alias);
 }
@@ -53,6 +55,9 @@ export class Family {
   reload(){
     this.cfg=this.read('family')||initial();
     this.live={};
+    // Keep a short window in memory for frequent fixes without reported speed.
+    // A new live session (pause, erasure, restore) starts with no old samples.
+    this.motionSamples=new WeakMap();
     for(const uid in this.cfg.people) this.live[uid]=this.read(uid)||empty();
   }
   read(k){const r=this.db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r&&JSON.parse(r.v)}
@@ -151,6 +156,7 @@ export class Family {
     for(const u of this.users){
       const id=u.id,p=people[id]||{},old=this.cfg.people[id]||{};
       const m=next[id]={allow:u.admin?false:!!p.allow,push:!!old.push};
+      if(old.theme)m.theme=old.theme;
       if(old.alerts)m.alerts=old.alerts;
       if(old.photo&&(u.admin||m.allow))m.photo=old.photo;
       for(const [key,list] of Object.entries({tracker:'trackers',battery:'sensors',screen:'screens',notify:'mobile'})){
@@ -219,6 +225,21 @@ export class Family {
     const speedEvent=l.drive?.valid&&l.drive.events.slice(before).find(e=>e.kind==='speed');
     if(speedEvent)this.emit(uid,'speed','Above the configured speed threshold',speedEvent.t,{drive:l.drive});
     if(l.drive&&l.screen!==null)l.drive.screenObserved=true;
+    let samples=this.motionSamples.get(l)||[];
+    if(p.s!=null||p.acc>40)samples=[];
+    else if(a&&a.acc<=40){
+      samples=samples.filter(v=>p.t-v.t<=30);
+      samples.push(a);
+    }
+    l.motion=movement(a,p,!!l.drive?.valid);
+    if(!l.motion&&p.s==null&&p.acc<=40){
+      // Combine small, consistent displacements that individually fall inside
+      // the phones' accuracy radii. Ignore older motion when recent fixes stop.
+      const anchor=samples.find(v=>p.t-v.t<=20);
+      if(anchor&&a&&distance(a,p)>.5&&distance(a,p)/(p.t-a.t)>.4)
+        l.motion=movement(anchor,p,!!l.drive?.valid);
+    }
+    this.motionSamples.set(l,samples);
     l.last=p;l.stale=false;
     this.db.prepare('INSERT OR REPLACE INTO points VALUES (?,?,?,?,?,?,?)').run(uid,p.t,p.lat,p.lon,p.acc,p.s,p.place);
     this.persist(uid);
@@ -297,19 +318,29 @@ export class Family {
     return this.db.prepare('SELECT t,lat,lon,acc,s,place FROM points WHERE uid=? AND t BETWEEN ? AND ? ORDER BY t LIMIT 86401')
       .all(uid,from,to);
   }
+  liveFields(id,t){
+    const l=this.live[id]||empty();
+    const fresh=l.since&&l.last&&!l.stale&&t-l.last.t<30;
+    return {sharing:!!l.since,until:l.until,last:l.since?l.last:null,
+      battery:l.battery,stale:l.stale,due:l.due,driving:!!l.drive?.valid,
+      motion:fresh?l.motion??null:null};
+  }
+  positions(uid,t=now()){
+    check(this.access(uid),'Access denied',403);
+    return {id:uid,admin:this.user(uid).admin,members:this.members().map(({id})=>({id,...this.liveFields(id,t)}))};
+  }
   snapshot(uid){
     const {people,...settings}=this.cfg;
-    const me=this.user(uid);
-    return {me,settings,eventAlias:people[uid]?.alias,events:!!people[uid]?.events,zones:this.zones,phone:people[uid]?.tracker,notify:people[uid]?.notify,
+    const me=this.user(uid),t=now();
+    return {me,settings,theme:people[uid]?.theme||'violet',eventAlias:people[uid]?.alias,events:!!people[uid]?.events,zones:this.zones,phone:people[uid]?.tracker,notify:people[uid]?.notify,
       canPush:!!people[uid]?.notify,push:!!people[uid]?.push,alerts:choices(this,uid),
       members:this.members().map(u=>{
-        const l=this.live[u.id]||empty(),m=people[u.id];
-        return {...u,photo:m?.photo,linked:!!m?.tracker,screen:!!m?.screen,sharing:!!l.since,until:l.until,
-          last:l.last,battery:l.battery,stale:l.stale,due:l.due,driving:!!l.drive?.valid};
+        const m=people[u.id];
+        return {...u,photo:m?.photo,linked:!!m?.tracker,screen:!!m?.screen,...this.liveFields(u.id,t)};
       }),
       feed:this.db.prepare('SELECT * FROM feed ORDER BY t DESC,rowid DESC LIMIT 120').all()
         .filter(f=>this.access(f.uid)),
-      setup:me.admin?{people:Object.fromEntries(Object.entries(people).map(([id,{alerts,photo,...rest}])=>[id,rest])),
+      setup:me.admin?{people:Object.fromEntries(Object.entries(people).map(([id,{alerts,photo,theme,...rest}])=>[id,rest])),
         users:this.users,...this.catalog}:undefined};
   }
   action(uid,b){
@@ -321,9 +352,15 @@ export class Family {
       case 'openAlert':return this.openAlert(uid,b.id);
       case 'configure':
         check(admin,'Administrator required',403);this.configure(b.settings);break;
+      case 'theme':{
+        check(themes.includes(b.theme),'Choose an available theme.');
+        const profile={...profileDefaults,...m,theme:b.theme};
+        const next={...this.cfg,people:{...this.cfg.people,[uid]:profile}};
+        this.put('family',next);this.cfg=next;break;
+      }
       case 'photo':{
         check(b.photo===''||validPhoto(b.photo),'Choose a smaller JPEG, PNG or WebP image.');
-        const profile={allow:false,push:false,...m};
+        const profile={...profileDefaults,...m};
         if(b.photo)profile.photo=b.photo;else delete profile.photo;
         const next={...this.cfg,people:{...this.cfg.people,[uid]:profile}};
         this.put('family',next);this.cfg=next;break;

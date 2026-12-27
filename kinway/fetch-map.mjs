@@ -19,7 +19,7 @@ export async function remote(region,method,signal,request=fetch){
  let url=region.url;
  for(let i=0;i<5;i++){
   const r=await request(allowed(url),{method,redirect:'manual',signal,
-    headers:{'User-Agent':'Kinway/0.3 offline region installer','Accept-Encoding':'identity'}});
+    headers:{'User-Agent':'HA-Family-Tracker/0.9 offline region installer','Accept-Encoding':'identity'}});
   if(r.status===200)return r;
   await r.body?.cancel();
   if(![301,302,303,307,308].includes(r.status)||!r.headers.get('location'))throw Error('Region unavailable');

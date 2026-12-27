@@ -2,6 +2,7 @@
 const root=document.querySelector('#app'), demo=window.kinwayDemo;
 let data,tab='Map',selected='',filter='',period=7,trips=[],trip=null,route=[],day='',timer,watch=null,pointAt=0,revision=0;
 const paths={
+ walk:'M5 3c-3 1-3 7-1 10l5-1C10 7 9 2 5 3ZM5 16l4-1c1 4-3 5-4 1ZM18 6c3 1 3 7 1 10l-5-1c-1-5 0-10 4-9Zm0 13-4-1c-1 4 3 5 4 1Z',
  gear:'M19.1 8.2L19.8 10.0L21.9 10.3L21.9 13.7L19.8 14.0L19.7 14.3L18.9 16.1L20.2 17.8L17.8 20.2L16.1 18.9L15.8 19.1L14.0 19.8L13.7 21.9L10.3 21.9L10.0 19.8L9.7 19.7L7.9 18.9L6.2 20.2L3.8 17.8L5.1 16.1L4.9 15.8L4.2 14.0L2.1 13.7L2.1 10.3L4.2 10.0L4.3 9.7L5.1 7.9L3.8 6.2L6.2 3.8L7.9 5.1L8.2 4.9L10.0 4.2L10.3 2.1L13.7 2.1L14.0 4.2L14.3 4.3L16.1 5.1L17.8 3.8L20.2 6.2L18.9 7.9Z M15.6 12a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 1 1 7.2 0',
  mail:'M7 4h10q5 0 5 5v6q0 5-5 5H7q-5 0-5-5V9q0-5 5-5ZM3.5 6l6 5q2.5 2 5 0l6-5',
  up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
@@ -21,7 +22,7 @@ const paths={
  back:'M20 12H4m7-7-7 7 7 7',fit:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M9 12h6m-3-3v6',
  next:'M9 5l7 7-7 7',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'};
 const icon=k=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-const logo='<svg width="32" height="36" viewBox="0 0 32 36" fill="none"><path fill="#7842ee" fill-rule="evenodd" d="M16 34C11 28 2 21 2 14a14 14 0 1 1 28 0c0 7-9 14-14 20ZM16 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><circle cx="16" cy="14" r="4.2" fill="#ff895a"/></svg>';
+const logo='<svg width="32" height="36" viewBox="0 0 32 36" fill="none"><path fill="var(--green)" fill-rule="evenodd" d="M16 34C11 28 2 21 2 14a14 14 0 1 1 28 0c0 7-9 14-14 20ZM16 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><circle cx="16" cy="14" r="4.2" fill="#ff895a"/></svg>';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 const btn=(act,label,c='',key='')=>`<button type="button" class="${c}" data-act="${act}">${key?icon(key):''}${esc(label)}</button>`;
 const chip=(s,c='')=>`<span class="chip ${c}">${esc(s)}</span>`;
@@ -39,12 +40,12 @@ const initials=u=>u.name.trim().split(/\s+/).slice(0,2).map(x=>x.charAt(0)).join
 const avatar=u=>`<span class="avatar" style="--color:${color(u)}">${u.photo?`<img src="data:image/jpeg;base64,${esc(u.photo)}" alt="">`:esc(initials(u))}</span>`;
 const option=(v,s,current)=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(s)}</option>`;
 const heading=(title,sub,right='')=>`<div class="line"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="actions">${right}</div></div>`;
-const confirmHelp=()=>confirm('Post a help request to everyone in Kinway? Only members with push enabled may receive a phone alert. Emergency services will not be called.');
+const confirmHelp=()=>confirm('Post a help request to everyone in HA Family Tracker? Only members with push enabled may receive a phone alert. Emergency services will not be called.');
 let timeout;
 function toast(msg){const el=document.querySelector('#toast');el.textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>el.textContent='',4800)}
-async function api(b){
-  if(demo)return demo(b);
-  const r=await fetch(b?'action':'state',b?{method:'POST',headers:{'Content-Type':'application/json','X-Kinway':'1'},body:JSON.stringify(b),signal:AbortSignal.timeout(15000)}:{signal:AbortSignal.timeout(15000)});
+async function api(b,light=false){
+  if(demo)return demo(light?{type:'positions'}:b);
+  const r=await fetch(light?'positions':b?'action':'state',b?{method:'POST',headers:{'Content-Type':'application/json','X-Kinway':'1'},body:JSON.stringify(b),signal:AbortSignal.timeout(15000)}:{signal:AbortSignal.timeout(15000)});
   if(!r.ok){
     const msg=await r.text();
     if([401,403,503].includes(r.status)){stopGPS();root.textContent='Session unavailable. Reload to reconnect.';data=null}
@@ -142,7 +143,39 @@ function status(u){
  if(!u.linked)return 'No phone linked';
  if(!u.sharing)return u.until?'Paused until '+clock(u.until):'Sharing off';
  if(!u.last)return 'Waiting for GPS';
- return (u.stale?'Last known · ':u.driving?'In transit · ':'')+(u.last.place||'Outside places');
+ return (u.stale?'Last known · ':u.driving&&Date.now()/1000-u.last.t<30?'Trip active · ':'')+(u.last.place||'Outside places');
+}
+const palettes={
+ violet:['Violet','#7140d9','#f0eaff','#43277e'],
+ ocean:['Ocean','#1561be','#e3f1ff','#143e7b'],
+ forest:['Forest','#08725e','#d9f5e9','#124f46'],
+ rose:['Rose','#b12c65','#ffe6ef','#76234f'],
+ amber:['Amber','#a7470a','#fff0d9','#743309'],
+ slate:['Slate','#465975','#e6edf5','#253447']
+};
+function applyTheme(theme){
+ const [name,accent,tint,deep]=palettes[theme]||palettes.violet;
+ const style=document.documentElement.style;
+ style.setProperty('--green',accent);style.setProperty('--mint',tint);style.setProperty('--deep',deep);
+ root.querySelectorAll('.swatches button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.act==='theme:'+theme));
+}
+function appearance(){
+ return `<section class="panel" id="appearance"><h2>Color theme</h2>
+ <p>Choose your colors for the map, menus and reports. This follows your Home Assistant account.</p>
+ <div class="swatches">${Object.entries(palettes).map(([id,[name,color]])=>
+   `<button type="button" data-act="theme:${id}" aria-pressed="${id===data.theme}" style="--swatch:${color}"><span>${icon('check')}</span>${name}</button>`).join('')}</div></section>`;
+}
+async function setTheme(theme){
+ const panel=root.querySelector('.swatches');
+ panel.querySelectorAll('button').forEach(b=>b.disabled=true);
+ applyTheme(theme);
+ try{
+   const saved=await api({type:'theme',theme});
+   if(!data||data.me.id!==saved.me.id)return;
+   data.theme=saved.theme;applyTheme(saved.theme);
+   toast(palettes[saved.theme][0]+' theme saved');
+ }catch(e){applyTheme(data?.theme);throw e}
+ finally{panel.querySelectorAll('button').forEach(b=>b.disabled=false)}
 }
 const overview=()=>FamilyMap.html();
 function family(){
@@ -248,7 +281,7 @@ function initMaps(){
    el('mapProgress').innerHTML=j?`<div class="space"><div class="line"><b>${esc(entries.find(r=>r.id===j.id)?.name)} · ${esc(phases[j.phase])}</b>${s.busy?btn('map-cancel','Cancel','danger'):''}</div>
      ${s.busy&&j.total?'<progress style="width:100%" value="'+j.done+'" max="'+j.total+'"></progress><small>'+Math.floor(100*j.done/j.total)+'% · '+(j.phase==='build'?(j.roads||0).toLocaleString()+' road segments':fileSize(j.done)+' of '+fileSize(j.total))+'</small>':''}
      ${j.message?'<p class="dangerText">'+esc(j.message)+'</p>':''}
-     ${s.busy?'<small>You can leave Settings. Keep Kinway running.</small>':''}</div>`:'';
+     ${s.busy?'<small>You can leave Settings. Keep HA Family Tracker running.</small>':''}</div>`:'';
    el('installedMaps').innerHTML='<h3 class="space">Installed maps</h3>'+s.installed.map(i=>`<div class="item line"><div class="flex"><b>${esc(i.name)}</b><small>${fileSize(i.size)} · ${new Date(i.date).toLocaleDateString()}</small></div>${s.busy?'':btn('map-remove:'+i.id,'Remove','plain')}</div>`).join('')+
     (s.legacy?'<p>'+s.legacy+' additional map file(s) in app configuration.</p>':s.installed.length?'':'<p>No maps installed yet.</p>');
    controls();
@@ -299,26 +332,26 @@ function initMaps(){
 function settings(){
  const me=self(),s=data.setup,c=data.settings;
  const picker=(p,id,k,title,arr)=>`<label>${title}<select name="${id}-${k}">${option('','None',p[k])+[...new Set([...arr,p[k]])].filter(Boolean).map(v=>option(v,v,p[k])).join('')}</select></label>`;
- const card=['type: conditional','conditions:','  - condition: user','    users:',...data.members.map(u=>'      - '+JSON.stringify(u.id)),'card:','  type: button','  name: Kinway','  icon: mdi:map-marker-account','  tap_action:','    action: navigate','    navigation_path: '+data.appPath].join('\n');
+ const card=['type: conditional','conditions:','  - condition: user','    users:',...data.members.map(u=>'      - '+JSON.stringify(u.id)),'card:','  type: button','  name: HA Family Tracker','  icon: mdi:map-marker-account','  tap_action:','    action: navigate','    navigation_path: '+data.appPath].join('\n');
  return heading('Settings',data.me.name+' · '+(data.me.admin?'Administrator':'Family member'))+
- `<div class="grid"><div class="stack">${PhoneAlerts.panel()}
+ `<div class="grid"><div class="stack">${appearance()}${PhoneAlerts.panel()}
  <div class="panel"><div class="row">${avatar(me)}<h2>My profile photo</h2></div>
- <p>Everyone with Kinway access can see this photo, even when sharing is paused. Only a square thumbnail is saved in Kinway and its backups.</p>
+ <p>Everyone with HA Family Tracker access can see this photo, even when sharing is paused. Only a square thumbnail is saved in HA Family Tracker and its backups.</p>
  <div class="actions space"><input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
  ${btn('photo',me.photo?'Change photo':'Choose photo','subtle')}${me.photo?btn('removePhoto','Remove photo'):''}</div></div>${s&&!demo?KinwayBackup.panel():''}${s?mapSettings():''}<div class="panel"><div class="line"><h2>My location</h2>${chip(status(me),me.sharing?'':'gray')}</div>
  <p>Everyone with access, including future members, can see shared locations, saved trips and messages. Pausing hides your last pin and stops new recording here. Home Assistant may still track your phone separately.</p>
  ${data.phone?'<p>Linked phone · '+esc(data.phone)+'</p>':''}
  ${data.eventAlias&&data.phone?`<details><summary>Home Assistant events · ${data.events?'On':'Off'}</summary>
- <p>While sharing, send zone IDs, driving events, trip totals, GPS rating, score and low battery alerts to Home Assistant as <b>${esc(data.eventAlias)}</b>. Other users and integrations may see or retain these events outside Kinway. No coordinates or messages are included.</p>
+ <p>While sharing, send zone IDs, driving events, trip totals, GPS rating, score and low battery alerts to Home Assistant as <b>${esc(data.eventAlias)}</b>. Other users and integrations may see or retain these events outside HA Family Tracker. No coordinates or messages are included.</p>
  <div class="space">${btn('events',data.events?'Disable events':'Enable events','subtle')}${data.events&&me.sharing?btn('testEvent','Send test event'):''}</div></details>`:''}
  ${data.notify?'<p>Alert target · '+esc(data.notify)+'</p>':''}
  ${data.canPush&&me.sharing?'<div class="space" id="locatePhone" '+(data.push?'':'hidden')+'>'+btn('locate','Request my phone location','subtle','Map')+'</div>':''}
  <div class="actions space">${!me.linked?'Ask an administrator to link your phone below.':me.sharing?btn('hour','Pause 1 hour')+btn('pause','Pause indefinitely'):btn('share','Start sharing','primary')}</div>
  ${me.sharing?`<details><summary>Extra foreground GPS</summary><p>Use only while parked or as a passenger. Uses this device while the page is open and awake. Requires location permission and a secure connection. Browser or iOS restrictions may interrupt recording.</p><div class="actions space">${btn('gps',watch===null?'Start foreground GPS':'Stop foreground GPS','subtle')}</div></details>`:''}
- <details><summary>Delete my records</summary><p>Stops sharing and clears your profile photo, locations, trips, timer and posts in Kinway. Backups, exports and Home Assistant data are separate.</p><div class="space">${btn('erase:'+me.id,'Erase my data','danger')}</div></details></div>
+ <details><summary>Delete my records</summary><p>Stops sharing and clears your profile photo, locations, trips, timer and posts in HA Family Tracker. Backups, exports and Home Assistant data are separate.</p><div class="space">${btn('erase:'+me.id,'Erase my data','danger')}</div></details></div>
  ${s?`<form id="setup" class="stack"><div class="panel"><h2>Access & phones</h2><p>Administrators always have access. Allow only trusted users. Assign each consenting person their own GPS tracker. Changing sensors pauses their sharing.</p>
  ${s.users.map(u=>{const p=s.people[u.id]||{};return `<details open><summary>${esc(u.name)} · ${u.admin?'Admin':p.allow?'Allowed':'Blocked'} · ${u.id.slice(-6)}</summary>
- ${u.admin?'':`<label class="check space"><input type="checkbox" name="${u.id}-allow" ${p.allow?'checked':''}>Allow access to Kinway</label>`}
+ ${u.admin?'':`<label class="check space"><input type="checkbox" name="${u.id}-allow" ${p.allow?'checked':''}>Allow access to HA Family Tracker</label>`}
  <div class="form space">${picker(p,u.id,'tracker','GPS device tracker',s.trackers)+picker(p,u.id,'battery','Battery percentage · optional',s.sensors)+picker(p,u.id,'screen','Interactive screen · optional',s.screens)+picker(p,u.id,'notify','Notify this person’s phone · optional',s.mobile)}</div>
  <div class="form space">
  <label>High speed · km/h<input type="number" step="any" min="20" max="250" placeholder="Family default" name="${u.id}-limit" value="${esc(p.limit)}"></label>
@@ -346,18 +379,19 @@ function settings(){
       member: "${esc(data.eventAlias||'driver_one')}"
       kind: arrived
       zone: zone.home</pre><p>Use a selected zone ID. See the app documentation for notification and lighting examples. A battery event fires below 10%.</p></details>
- <p class="tiny">Home Assistant may store or forward events outside Kinway’s access controls. Pausing sharing stops future events. Restoring a backup resets opt-in.</p></div>
- <div class="panel"><h2>Phone setup</h2><p>Grant the Companion app precise background location and a secure connection to your server away from home. Sign in with a separate account per person.</p><p>Android users can enable high accuracy during a car Bluetooth connection. iPhones may send widely spaced updates.</p><p>Restart Kinway to discover newly added phones, sensors and zones.</p></div>
+ <p class="tiny">Home Assistant may store or forward events outside HA Family Tracker’s access controls. Pausing sharing stops future events. Restoring a backup resets opt-in.</p></div>
+ <div class="panel"><h2>Phone setup</h2><p>Grant the Companion app precise background location and a secure connection to your server away from home. Sign in with a separate account per person.</p><p>Android users can enable high accuracy during a car Bluetooth connection. iPhones may send widely spaced updates.</p><p>Restart HA Family Tracker to discover newly added phones, sensors and zones.</p></div>
  <div class="panel"><h2>Local storage</h2><p>Map viewing and street matching use only files on your server. History stays in the app database.</p>
  ${data.atlas?.skipped?'<p>Some map files were incompatible. Downloaded vector maps take priority over legacy raster files.</p>':''}
  ${!s?'<p>Ask an administrator to download your region.</p>':''}</div></div></div>`;
 }
-function render(){
+function render(previous=null){
  if(!data)return;
+ applyTheme(data.theme);expireMotion();
  const scroll=root.querySelector('#familyList')?.scrollTop||0;
  root.classList.toggle('on-map',tab==='Map');
- root.innerHTML=(demo?'<div class="strip">Kinway preview · Fictional family · Resets on reload</div>':'')+
- `<header><div><div class="brand">${logo}Kinway</div><nav>${[['Map','Family','Map'],['Drives','Driving','Drives'],['Family','Safety','shield'],['History','History','History'],['Settings','Settings','gear']].map(([n,label,k])=>btn('nav:'+n,label,tab===n?'active':'',k)).join('')}</nav><div class="who">${btn('nav:Settings','Settings','mobile-settings','gear')}${avatar(self())}<span class="flex">${esc(self().name)}</span></div></div></header><main>
+ root.innerHTML=(demo?'<div class="strip">HA Family Tracker · Simulated locations</div>':'')+
+ `<header><div><div class="brand">${logo}HA Family Tracker</div><nav>${[['Map','Family','Map'],['Drives','Driving','Drives'],['Family','Safety','shield'],['History','History','History'],['Settings','Settings','gear']].map(([n,label,k])=>btn('nav:'+n,label,tab===n?'active':'',k)).join('')}</nav><div class="who">${btn('nav:Settings','Settings','mobile-settings','gear')}${avatar(self())}<span class="flex">${esc(self().name)}</span></div></div></header><main>
  ${notificationBanner()}
  ${data.eventError&&data.events?'<div class="notice">An automation event failed recently. Check your Home Assistant connection.</div>':''}
  ${data.pushError?'<div class="notice">A notification request failed recently. Check your phone settings.</div>':''}
@@ -365,7 +399,7 @@ function render(){
  ${({Map:overview,Drives:trip?detail:drives,Family:family,History:trip?detail:history,Settings:settings})[tab]()}</main>`;
  FamilyMap.init(scroll);PhoneAlerts.init();
  if(!demo)KinwayBackup.init();
- initMaps();Reports.init();drawMap();
+ initMaps();Reports.init();drawMap(previous);
 }
 const localDay=()=>{let d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
 async function view(){
@@ -407,6 +441,7 @@ root.onclick=async e=>{
  switch(act){
    case 'dayView':leaveAlert();trip=null;viewport=null;await view();break;
    case 'toggle':case 'section':case 'collapse':case 'layer':case 'layers':FamilyMap.action(act,v);break;
+   case 'theme':await setTheme(v);break;
    case 'photo':root.querySelector('#photo').click();break;
    case 'removePhoto':await change({type:'photo',photo:''},'Photo removed');break;
    case 'maps':case 'manage':case 'nav':FamilyMap.close();leaveAlert();tab=act==='nav'?v:'Settings';trip=null;selected='';window.scrollTo(0,0);data=await api();await view();if(act!=='nav')root.querySelector(act==='manage'?'#setup':'#mapsPanel')?.scrollIntoView();break;
@@ -415,14 +450,14 @@ root.onclick=async e=>{
    case 'trip':trip=trips[+v];window.scrollTo(0,0);await view();break;
    case 'role':await api({type:'role',t:trip.start,role:v});trip.role=v;render();break;
    case 'in':case 'out':case 'fit':zoomMap(act);break;
-   case 'share':if(confirm('Share your linked phone location, sensor readings and trips with everyone in Kinway?'))await change({type:'sharing',on:true},'Sharing enabled. Waiting for the next phone update.');break;
+   case 'share':if(confirm('Share your linked phone location, sensor readings and trips with everyone in HA Family Tracker?'))await change({type:'sharing',on:true},'Sharing enabled. Waiting for the next phone update.');break;
    case 'hour':case 'pause':await change({type:'sharing',on:false,hour:act==='hour'},'Sharing paused');break;
    case 'check':await change({type:'check'},'Check-in posted');break;
    case 'help':if(confirmHelp())await change({type:'help'},'Help request posted. Delivery is unconfirmed.');break;
    case 'timer':await change({type:'timer',minutes:v==='start'?+document.querySelector('#mins').value:0});break;
-   case 'erase':if(confirm('Permanently erase Kinway records for '+(data.setup?.users.find(m=>m.id===v)?.name||self().name)+' and stop sharing?'))await change({type:'erase',uid:v},'Records erased');break;
+   case 'erase':if(confirm('Permanently erase HA Family Tracker records for '+(data.setup?.users.find(m=>m.id===v)?.name||self().name)+' and stop sharing?'))await change({type:'erase',uid:v},'Records erased');break;
    case 'testEvent':if(demo)toast('Sample only. No event sent.');else {await api({type:'testEvent'});toast('Home Assistant accepted the test event.')}break;
-   case 'events':if(data.events||confirm('Send your activity to Home Assistant outside Kinway’s access controls while sharing?'))await change({type:'events',on:!data.events},'Automation preferences updated');break;
+   case 'events':if(data.events||confirm('Send your activity to Home Assistant outside HA Family Tracker’s access controls while sharing?'))await change({type:'events',on:!data.events},'Automation preferences updated');break;
    case 'locate':await change({type:'locate'},'Location requested. The phone may take time to respond.');break;
    case 'gps':gps();break;
    case 'copy':await navigator.clipboard.writeText(root.querySelector('[data-act="copy"]').parentElement.querySelector('pre').textContent);toast('Card copied');break;
@@ -435,7 +470,7 @@ root.onchange=async e=>{
  const {id,value}=e.target;
  if(id==='photo'){
    const file=e.target.files[0];e.target.value='';
-   if(!file||!confirm('Share this profile photo with everyone in Kinway?'))return;
+   if(!file||!confirm('Share this profile photo with everyone in HA Family Tracker?'))return;
    try{const jpeg=await profilePhoto(file);await change({type:'photo',photo:jpeg.split(',')[1]},'Profile photo saved')}
    catch(err){toast(err.message)}
    return;
@@ -460,7 +495,7 @@ root.onsubmit=async e=>{
  }catch(err){toast(err.message)}
 };
 let zoomMap=()=>{},resize,viewport,tileVersion;
-function drawMap(){
+function drawMap(previous){
  if(tileVersion!==data.mapVersion){KinwayStreets.clear();tileVersion=data.mapVersion;viewport=null}
  resize?.disconnect();
  const canvas=root.querySelector('canvas');if(!canvas)return;
@@ -472,6 +507,7 @@ function drawMap(){
  const coords=focus?[focus]:points.length?points:data.zones.length?data.zones:data.atlas?.center?[data.atlas.center]:[];
  const project=KinwayStreets.project;
  const xy=coords.map(project);
+ const accent=palettes[data.theme]?.[1]||palettes.violet[1];
  let z=14,cx=.5,cy=.5,w,h,down;
  const key=tab+selected+day+(trip?.start||'');
  let frame=0;
@@ -541,11 +577,12 @@ function drawMap(){
      ctx.beginPath();ctx.roundRect(x-r,y-11,r*2,22,8);ctx.fillStyle=bg;ctx.fill();ctx.fillStyle=col;ctx.fillText(s,x,y+4);
    }
    if(!live||FamilyMap.zones)for(const zone of data.zones){
-     const [x,y]=pos(zone);circle(x,y,Math.max(5,zone.radius/mpp),'#9154f325','#935ee4',1.5);
-     if(live)label(x,y+26,zone.name,'#6636ae');
+     const [x,y]=pos(zone);circle(x,y,Math.max(5,zone.radius/mpp),accent+'25',accent+'aa',1.5);
+     if(live)label(x,y+42,zone.name,accent);
    }
    if(live){
-     FamilyMap.position(people,pos,ctx,w,h,mpp,circle);
+     FamilyMap.position(people,pos,ctx,w,h,mpp,circle,previous);
+     previous=null;
    }else if(points.length){
     ctx.lineCap='round';ctx.lineJoin='round';
     for(const [stroke,width] of [['white',7],['#197763',3.8]]){
@@ -581,7 +618,17 @@ function drawMap(){
  function size(){
    w=canvas.clientWidth;h=canvas.clientHeight;const ratio=Math.min(2,window.devicePixelRatio||1);
    canvas.width=w*ratio;canvas.height=h*ratio;ctx.scale(ratio,ratio);
-   if(viewport?.key===key)({cx,cy,z}=viewport);else fit();
+   if(viewport?.key===key&&!viewport.auto)({cx,cy,z}=viewport);
+   else{
+     fit();
+     // Keep the camera still as pins move. Refit near an edge or on resize.
+     if(live&&viewport?.key===key&&viewport.auto&&viewport.w===w&&viewport.h===h&&xy.length){
+       const scale=256*2**viewport.z;
+       if(xy.every(([x,y])=>Math.abs(x-viewport.cx)*scale<w/2-58&&Math.abs(y-viewport.cy)*scale<h/2-112))
+         ({cx,cy,z}=viewport);
+     }
+     if(live&&xy.length)viewport={key,cx,cy,z,auto:true,w,h};
+   }
    paint();
  }
  zoomMap=act=>{
@@ -618,27 +665,64 @@ function drawMap(){
  };
  resize=new ResizeObserver(size);resize.observe(canvas);size();
 }
-async function poll(){
+// A small authenticated response avoids downloading photos, settings and the
+// activity feed every two seconds. The full snapshot still refreshes regularly.
+let polling=false,fullAt=0,expiry;
+function expireMotion(){
+ clearTimeout(expiry);
+ const times=data?.members.filter(u=>u.motion&&u.last).map(u=>u.last.t*1000+30000);
+ if(!times?.length)return;
+ expiry=setTimeout(()=>{
+   if(!data)return;
+   for(const u of data.members)if(u.motion&&(!u.last||Date.now()>=u.last.t*1000+30000))u.motion=null;
+   if(tab==='Map')render();else expireMotion();
+ },Math.max(50,Math.min(...times)-Date.now()+30));
+}
+async function poll(force=false){
+ if(polling||(!force&&document.hidden&&data))return;
+ const lightweight=!!data&&!force&&Date.now()-fullAt<15000;
+ if(lightweight&&tab!=='Map')return;
+ polling=true;
  const rev=revision;
  try{
-  const fresh=await api();lastConnection=Date.now();if(rev!==revision)return;
-  const first=!data;
-  if(!first&&fresh.me.id!==data.me.id){location.reload();return}
-  if(first){data=fresh;if(queuedAlert)await visitAlert();else await view();return}
+  let fresh=await api(undefined,lightweight);
+  lastConnection=Date.now();
+  if(rev!==revision)return;
+  if(lightweight){
+    if(!data||fresh.id!==data.me.id){location.reload();return}
+    if(data.me.admin!==fresh.admin||data.members.map(u=>u.id).join()!==fresh.members.map(u=>u.id).join()){
+      fresh=await api();
+      if(rev!==revision)return;
+    }else{
+      const members=data.members.map((u,i)=>({...u,...fresh.members[i]}));
+      if(members.every((u,i)=>{
+        const a=data.members[i];
+        return u.last?.t===a.last?.t&&u.sharing===a.sharing&&u.until===a.until&&u.stale===a.stale&&
+          u.battery?.t===a.battery?.t&&u.driving===a.driving&&u.motion?.kind===a.motion?.kind;
+      }))return;
+      fresh={...data,members};
+    }
+  }else fullAt=Date.now();
+  if(data&&fresh.me.id!==data.me.id){location.reload();return}
+  if(!data){data=fresh;if(queuedAlert)await visitAlert();else await view();return}
   if(!fresh.members.find(m=>m.id===fresh.me.id)?.sharing)stopGPS();
   if(data.me.admin!==fresh.me.admin||data.members.map(m=>m.id).join()!=fresh.members.map(m=>m.id).join()){
     leaveAlert();data=fresh;tab='Map';trip=null;filter='';selected='';await view();return;
   }
   if(root.querySelector('canvas.moving')||FamilyMap.dragging||tab==='Settings'||document.activeElement?.matches('input,textarea,select'))return;
-  const changed=data.mapVersion!==fresh.mapVersion;data=fresh;
-  if(changed||tab==='Map'||tab==='Family')render();
- }catch(e){toast('Could not refresh. '+e.message)}
+  const changed=data.mapVersion!==fresh.mapVersion;
+  const before=tab==='Map'?data.members:null;
+  data=fresh;
+  if(changed||tab==='Map'||tab==='Family')render(before);
+ }catch(e){if(!lightweight||Date.now()-lastConnection>15000)toast('Could not refresh. '+e.message)}
  finally{
+   polling=false;
    const bar=document.querySelector('#connection');
-   if(bar)bar.hidden=!!data&&Date.now()-lastConnection<40000;
+   if(bar)bar.hidden=!!data&&Date.now()-lastConnection<15000;
  }
 }
 let lastConnection=0;
 if(!demo)watchAlerts();
-poll();timer=setInterval(poll,15000);
+poll(true);timer=setInterval(poll,2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(true)});
 window.addEventListener('pagehide',stopGPS);
