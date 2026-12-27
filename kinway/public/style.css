@@ -252,3 +252,21 @@ button:focus-visible{outline-color:var(--green)}
  header .who{gap:4px}
 }
 @media(max-width:370px){header .who .avatar{display:none}}
+.family-map .activity,.family-map .where{display:block;line-height:1.35;font-size:14px;font-weight:500;color:var(--muted);margin-top:3px}
+.family-map .where:empty{display:none}
+.family-map .activity svg{vertical-align:-3px;width:16px;height:16px;margin-right:5px;color:var(--green)}
+.family-map .where,.person .flex .where{color:var(--deep);font-weight:650;overflow-wrap:anywhere}
+.person .flex small{font-size:12px;margin-top:4px}
+.family-map .peek-user .activity,.family-map .peek-user .where,.family-map .bubble .where{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:1px}
+.family-map .peek-user .activity svg{display:none}
+.bubble .where{max-width:161px}
+.person{gap:12px}
+@media(max-width:370px){
+ .peek{gap:5px}
+ .peek-user{gap:8px}
+ .peek button.subtle{font-size:12px;padding:8px}
+ .peek button.subtle svg{display:none}
+ .person{padding-left:0;padding-right:0}
+ .person .portrait .avatar{width:53px;height:53px;border-radius:20px}
+}
+@media(max-height:575px) and (max-width:860px){.peek-user .where{display:none}}

@@ -1,5 +1,7 @@
 # HA Family Tracker
 
+**0.10.0** shows the first recorded time of the current visit and the latest update separately. Away from saved places, see likely activity and nearby street names from your offline map. See the [setup guide](DOCS.md) for iPhone reporting options.
+
 **0.9.0** renames Kinway to **HA Family Tracker**. The family map shows moving pins, estimated walking and vehicle activity, and speed when fresh GPS is available. Choose one of six colors in **Settings → Color theme**. Update the existing installation and keep the same repository URL.
 
 **0.8.0** opens on a [family map](https://github.com/lovshrm24/kinway/blob/main/kinway/DOCS.md#family-map-in-ha-family-tracker-080) with a pull-up panel, optional profile photos, battery badges and direct access to history. Find messages and check-ins in **Safety**.

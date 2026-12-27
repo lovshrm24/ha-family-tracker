@@ -110,6 +110,51 @@ globalThis.KinwayStreets=(()=>{
  }
  const project=p=>[(p.lon+180)/360,(1-Math.asinh(Math.tan(Math.max(-85,Math.min(85,p.lat))*Math.PI/180))/Math.PI)/2];
  // Distance to the nearest segment, in local Mercator tile coordinates.
+ function distanceToRoad(f,x,y,metres){
+   let nearest=Infinity;
+   for(const line of f.paths)for(let i=2;i<line.length;i+=2){
+     const a=line[i-2],b=line[i-1],dx=line[i]-a,dy=line[i+1]-b;
+     const fraction=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+     nearest=Math.min(nearest,Math.hypot(x-a-fraction*dx,y-b-fraction*dy)*metres);
+   }
+   return nearest;
+ }
+ // A street in the family panel is a proximity hint only. Never infer
+ // speed limits or trip events from the wider search radius here.
+ function nearbyName(p,tiles,z){
+   if(!p||!(p.acc>0&&p.acc<=40))return '';
+   const n=2**z,[u,v]=project(p).map(k=>k*n),metres=40075016.686*Math.cos(p.lat*Math.PI/180)/n;
+   const names=new Map();
+   for(const {x,y,features} of tiles)for(const f of features||[]){
+     if(!['streets','street_labels'].includes(f.key)||!f.rank||!f.name?.trim()||f.kind==='pedestrian')continue;
+     const d=distanceToRoad(f,u-x,v-y,metres);
+     if(d>100)continue;
+     const old=names.get(f.name);
+     if(!old||d<old.d)names.set(f.name,{name:f.name,d,rank:f.rank});
+   }
+   const ordered=[...names.values()].sort((a,b)=>a.d-b.d||b.rank-a.rank);
+   // Use a clear close match first. For a junction or ambiguous side
+   // street, prefer a nearby named through road as a landmark.
+   const close=ordered.filter(r=>r.d<=Math.min(25,p.acc+10));
+   if(close.length&&(!close[1]||close[1].d-close[0].d>Math.max(5,p.acc/2)))return close[0].name;
+   const main=ordered.filter(r=>r.rank>=2);
+   const choices=main.length?main:ordered.filter(r=>r.d<=50);
+   if(!choices.length)return '';
+   if(choices[1]&&choices[1].d-choices[0].d<5&&choices[0].rank===choices[1].rank)return '';
+   return choices[0].name;
+ }
+ async function nearby(p,z){
+   if(!p||!(p.acc>0&&p.acc<=40)||!Number.isInteger(z))return '';
+   const n=2**z,[u,v]=project(p).map(k=>k*n);
+   const pad=Math.min(1,100*n/(40075016.686*Math.cos(p.lat*Math.PI/180)));
+   const tasks=[];
+   for(let x=Math.floor(u-pad);x<=Math.floor(u+pad);x++)
+   for(let y=Math.floor(v-pad);y<=Math.floor(v+pad);y++){
+     if(x<0||y<0||x>=n||y>=n)continue;
+     tasks.push(load(z,x,y,true).promise.then(features=>({x,y,features})));
+   }
+   return nearbyName(p,await Promise.all(tasks),z);
+ }
  function closest(p,features,z,geometry=false){
    if(!p||p.acc>25)return '';
    const n=2**z,[u,v]=project(p).map(k=>k*n),x=u-Math.floor(u),y=v-Math.floor(v);
@@ -118,13 +163,9 @@ globalThis.KinwayStreets=(()=>{
    for(const f of features){
      if(f.key!==(geometry?'streets':'street_labels')||!f.rank||!geometry&&!f.name||f.kind==='pedestrian')continue;
      const key=(f.name||'')+'|'+f.limit;
-     for(const line of f.paths)for(let i=2;i<line.length;i+=2){
-       const a=line[i-2],b=line[i-1],dx=line[i]-a,dy=line[i+1]-b;
-       const fraction=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
-       const d=Math.hypot(x-a-fraction*dx,y-b-fraction*dy)*metres;
-       if(d<best){if(identity!==key)other=best;best=d;road=f;identity=key}
-       else if(identity!==key&&d<other)other=d;
-     }
+     const d=distanceToRoad(f,x,y,metres);
+     if(d<best){if(identity!==key)other=best;best=d;road=f;identity=key}
+     else if(identity!==key&&d<other)other=d;
    }
    return best<=Math.max(9,Math.min(20,p.acc+5))&&other-best>=4?road:'';
  }
@@ -248,5 +289,5 @@ globalThis.KinwayStreets=(()=>{
    ctx.restore();
    return shown?'':waiting?'Loading local map…':'No local tiles here';
  }
- return {decode,project,match,limit,roadAt,lookup,paint,clear:()=>cache.clear()};
+ return {decode,project,match,limit,roadAt,lookup,nearby,nearbyName,paint,clear:()=>cache.clear()};
 })();

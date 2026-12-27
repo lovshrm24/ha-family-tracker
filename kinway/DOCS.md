@@ -4,13 +4,25 @@ HA Family Tracker is a local family locator and trip journal for one trusted hou
 
 **Safety boundary** — A help request posts a message to the family. Delivery can fail. HA Family Tracker cannot detect crashes, summon emergency services, provide roadside assistance, identify the person driving or reliably detect phone use. Never interact with a phone while driving.
 
+## Place times, nearby roads and iPhone readings in 0.10.0
+
+Swipe up on **Family → People**. **Since** uses the first recorded time in the current visit, displayed in local 24-hour time. Older visits include the date. **Updated** is the age of the latest GPS fix. If sharing began after arrival, a departure was missed or earlier records expired, the actual arrival can differ. The app uses the most recent continuous set of matching place readings from the current sharing session when upgrading. Pausing sharing ends the visit.
+
+Outside saved places, **Near** is a local estimate from your downloaded vector map. A clear close street takes priority. The app can use a nearby named main road within 100 m as a landmark. A match does not establish which road a person travelled on. The name is omitted for imprecise fixes, unclear matches, missing coverage or raster-only maps. No coordinates are sent to an online geocoder. The wider lookup for these labels does not affect trip matching or speed limits.
+
+**Driving** describes likely vehicle movement and includes passengers. **Walking** and **Moving** are speed-based estimates. Recent fixes are required. Neither activity nor exact speed is guaranteed.
+
+Home Assistant Companion continues to work. The tracker also reads original timestamps from the optional private iPhone sender’s `haft_fix_time` attribute. For [OwnTracks device trackers](https://www.home-assistant.io/integrations/owntracks/), it reads `velocity` in km/h and `update_timestamp` when provided. Companion’s `speed` remains in metres per second. If switching GPS sources, choose the new entity under **Access & phones**, save and have the member resume sharing. Keep the existing Companion notification target.
+
+A Home Assistant update cannot turn on continuous iOS GPS. The optional iPhone sender is installed separately. A participant must start a session on their own phone. Stopping sharing in HA Family Tracker does not disable a location source in Home Assistant. Stop the sender separately. Review who can view device trackers and history on the server.
+
 ## Motion and themes in 0.9.0
 
 Kinway is now **HA Family Tracker**. Update your existing installation in place. Keep the same repository URL, `kinway` folder, app slug, automation event name and `.kinway` backup extension. No second app or new dashboard is required. Existing custom dashboard labels can be renamed separately.
 
 - On **Family**, a car shows likely vehicle travel, footprints show likely walking and the movement symbol covers other speeds. Tap a member for a closer view. Speed follows the report units. **≈** means the phone did not supply speed and the app estimated it from recent GPS positions. The estimates are for display only.
 - The visible map checks Home Assistant’s latest data through the app every two seconds. It animates between recent GPS readings. It never predicts a person’s next position. Your device’s reduced motion setting disables these transitions. Speed and movement disappear after 30 seconds without a fresh fix, when sharing is paused or when accuracy is too poor. A pin can still show a last known position. Check its timestamp.
-- Walking and vehicle travel are estimates. Slow traffic, running, cycling and GPS error can cause mistakes. The app cannot tell who is driving. Vehicle badges can appear before a trip qualifies for a report.
+- Walking and vehicle travel are estimates. Slow traffic, running, cycling and GPS error can cause mistakes. The app cannot tell who is driving. Driving badges can appear before a trip qualifies for a report.
 - The sending phone controls how often fixes arrive. Check [Companion location tracking](https://companion.home-assistant.io/docs/core/location/) if a marker updates infrequently. Android’s optional high accuracy mode can increase update frequency and battery use. Background iPhone updates can be irregular. GPS sampling in an open foreground window is available in **Settings → My location → Extra foreground GPS**. Do not interact with a phone while driving.
 - Open **Settings → Color theme** and tap Violet, Ocean, Forest, Rose, Amber or Slate. The choice saves immediately for your account, follows you across devices and is included in encrypted backups. It does not change other members’ colors or Home Assistant’s own theme.
 

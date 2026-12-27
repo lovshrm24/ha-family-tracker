@@ -98,6 +98,55 @@ test('Theme belongs to the caller and survives settings changes and restart',()=
    f.reload();assert.equal(f.snapshot(B).theme,'forest');
  }finally{f.db.close()}
 });
+test('Visit time follows entries, overlap, departure, reload and a new sharing session',()=>{
+ const f=make(),t=now();
+ try{
+   const current=()=>f.positions(A).members.find(u=>u.id===B);
+   const settings=structuredClone(f.cfg);
+   f.catalog.zones.push({...zone,id:'zone.garage',name:'Garage',radius:20});
+   settings.zones.push('zone.garage');f.configure(settings);
+   for(const [dt,m,start] of [[-100,200,null],[-80,65,t-80],[-70,55,t-80],[-60,0,t-60],[-50,55,t-80]]){
+     assert.ok(f.accept(B,pt(m,t+dt,0)));
+     assert.equal(current().placeSince,start);
+   }
+   f.reload();assert.equal(current().placeSince,t-80);
+   f.configure(settings);assert.ok(f.accept(B,pt(50,t-40,0)));
+   assert.equal(current().placeSince,t-80);
+   assert.ok(f.accept(B,pt(170,t-30,0)));assert.equal(current().placeSince,null);
+   assert.ok(f.accept(B,pt(65,t-20,0)));assert.equal(current().placeSince,t-20);
+   assert.equal(f.snapshot(A).members.find(m=>m.id===B).placeSince,t-20);
+   f.action(B,{type:'sharing',on:false});assert.equal(current().placeSince,null);
+   f.action(B,{type:'sharing',on:true});f.accept(B,pt(65,now(),0));
+   assert.ok(current().placeSince>=t);
+   settings.zones=[];f.configure(settings);assert.equal(current().placeSince,null);assert.equal(current().last.place,'');
+ }finally{f.db.close()}
+});
+test('Upgrade infers only the most recent stay, within retained history',()=>{
+ const f=make(),t=now();
+ try{
+   for(const [dt,m] of [[-70,3],[-60,200],[-50,50],[-30,45],[-10,3]])f.accept(B,pt(m,t+dt,0));
+   delete f.live[B].zoneSince;delete f.live[B].placeId;f.persist(B);f.reload();
+   assert.equal(f.liveFields(B,t).placeSince,t-50);
+   f.prune(t+f.cfg.days*86400-32);
+   assert.equal(f.liveFields(B,t).placeSince,t-30);
+   f.erase(B);assert.equal(f.liveFields(B,t).placeSince,null);
+ }finally{f.db.close()}
+});
+test('OwnTracks velocity, direct iOS and Companion speeds agree and original timestamps prevent replay',()=>{
+ const f=make(),t=now();
+ try{
+   const state=(offset,attrs)=>f.state({entity_id:tracker,state:'not_home',last_updated:new Date((t+offset)*1000).toISOString(),
+      attributes:{latitude:42,longitude:-80,gps_accuracy:8,...attrs}});
+   state(-12,{tid:'ax',velocity:54,update_timestamp:new Date((t-14)*1000).toISOString()});
+   assert.equal(f.live[B].last.s,15);assert.equal(f.live[B].last.t,t-14);
+   state(-11,{velocity:99,tid:'ax',update_timestamp:new Date((t-90)*1000).toISOString()});
+   assert.equal(f.live[B].last.t,t-14);
+   state(-8,{speed:10,haft_fix_time:t-10});assert.equal(f.live[B].last.t,t-10);
+   assert.equal(f.live[B].last.s,10);
+   state(-6,{speed:8,haft_fix_time:t-150});assert.equal(f.live[B].last.t,t-10);
+   state(-3,{speed:12});assert.equal(f.live[B].last.t,t-3);assert.equal(f.live[B].last.s,12);
+ }finally{f.db.close()}
+});
 const simulate=f=>{
  const t=now()-180;
  for(const [i,v] of [0,16,32,15,16].entries())f.accept(B,pt(i*90,t+i*5,v));

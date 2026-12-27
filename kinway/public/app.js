@@ -143,7 +143,7 @@ function status(u){
  if(!u.linked)return 'No phone linked';
  if(!u.sharing)return u.until?'Paused until '+clock(u.until):'Sharing off';
  if(!u.last)return 'Waiting for GPS';
- return (u.stale?'Last known · ':u.driving&&Date.now()/1000-u.last.t<30?'Trip active · ':'')+(u.last.place||'Outside places');
+ return (u.stale?'Last known · ':u.driving&&Date.now()/1000-u.last.t<30?'Trip active · ':'')+(u.last.place||'Away from saved places');
 }
 const palettes={
  violet:['Violet','#7140d9','#f0eaff','#43277e'],
@@ -238,7 +238,7 @@ function detail(){
 function history(){
  return heading('Location history','Recorded GPS points · '+data.settings.days+' days retained',controls(selected)+`<input aria-label="History date" type="date" id="day" value="${day}">`+btn('points','CSV','','download'))+
  `<div class="grid"><div class="stack">${mapBox()}<p>${route.length} points. Dashed lines indicate gaps over 30 seconds. The actual route between fixes is unknown.</p></div>
- <div class="panel"><h2>Timeline</h2>${route.filter((p,i)=>!i||i===route.length-1||p.place!==route[i-1].place||p.t-route[i-1].t>300).reverse().slice(0,200).map(p=>`<div class="item row">${icon('Map')}<div class="flex"><b>${esc(p.place||'Outside places')}</b><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small></div>${clock(p.t)}</div>`).join('')||empty('No recorded locations on this date.')}</div></div>`;
+ <div class="panel"><h2>Timeline</h2>${route.filter((p,i)=>!i||i===route.length-1||p.place!==route[i-1].place||p.t-route[i-1].t>300).reverse().slice(0,200).map(p=>`<div class="item row">${icon('Map')}<div class="flex"><b>${esc(p.place||'Away from saved places')}</b><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small></div>${clock(p.t)}</div>`).join('')||empty('No recorded locations on this date.')}</div></div>`;
 }
 function mapSettings(){
  return `<section id="mapsPanel" class="panel"><div class="line"><h2>Offline street maps</h2><span id="storage"></span></div>
@@ -516,6 +516,7 @@ function drawMap(previous){
  const focusPoint=p=>{[cx,cy]=project(p);z=17;viewport={key,cx,cy,z};paint();canvas.scrollIntoView({block:'center'})};
  const replay=trip?Reports.attach(canvas,refresh,focusPoint):null;
  const roads=root.querySelector('#roads'),nearby=root.querySelector('#nearby');
+ if(live)FamilyMap.streets();
  if(data.atlas?.vector&&(roads||nearby)){
    const samples=roads?route:focus?[focus]:[];
    KinwayStreets.lookup(samples,data.atlas.max,alive).then(matches=>{
@@ -698,7 +699,7 @@ async function poll(force=false){
       if(members.every((u,i)=>{
         const a=data.members[i];
         return u.last?.t===a.last?.t&&u.sharing===a.sharing&&u.until===a.until&&u.stale===a.stale&&
-          u.battery?.t===a.battery?.t&&u.driving===a.driving&&u.motion?.kind===a.motion?.kind;
+          u.battery?.t===a.battery?.t&&u.driving===a.driving&&u.placeSince===a.placeSince&&u.last?.place===a.last?.place&&u.motion?.kind===a.motion?.kind;
       }))return;
       fresh={...data,members};
     }

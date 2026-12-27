@@ -1,5 +1,5 @@
 name: HA Family Tracker
-version: "0.9.0"
+version: "0.10.0"
 homeassistant: "2026.12.0"
 slug: kinway
 url: "https://github.com/lovshrm24/kinway"

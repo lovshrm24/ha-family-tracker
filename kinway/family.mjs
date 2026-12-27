@@ -58,7 +58,18 @@ export class Family {
     // Keep a short window in memory for frequent fixes without reported speed.
     // A new live session (pause, erasure, restore) starts with no old samples.
     this.motionSamples=new WeakMap();
-    for(const uid in this.cfg.people) this.live[uid]=this.read(uid)||empty();
+    for(const uid in this.cfg.people){
+      const l=this.live[uid]=this.read(uid)||empty();
+      // Older installations kept the primary place on every GPS point.
+      // Recover only the current run of that place in this sharing session.
+      if(l.since&&l.last?.place&&l.inside?.length&&!l.zoneSince){
+        const boundary=this.db.prepare('SELECT t FROM points WHERE uid=? AND t BETWEEN ? AND ? AND place<>? ORDER BY t DESC LIMIT 1')
+          .get(uid,l.since,l.last.t,l.last.place);
+        const first=this.db.prepare('SELECT t FROM points WHERE uid=? AND t BETWEEN ? AND ? AND place=? ORDER BY t LIMIT 1')
+          .get(uid,boundary?boundary.t+1:l.since,l.last.t,l.last.place);
+        l.zoneSince={[l.inside[0]]:first?.t??l.last.t};
+      }
+    }
   }
   read(k){const r=this.db.prepare('SELECT v FROM settings WHERE k=?').get(k);return r&&JSON.parse(r.v)}
   put(k,v){this.db.prepare('INSERT OR REPLACE INTO settings VALUES (?,?)').run(k,JSON.stringify(v))}
@@ -187,7 +198,13 @@ export class Family {
         m.push=false;
         if(m.alerts)m.alerts={...m.alerts,detail:'private'};
       }
-      this.live[id].inside=null;
+      const l=this.live[id];
+      if(l.zoneSince){
+        l.zoneSince=Object.fromEntries(Object.entries(l.zoneSince).filter(([zone])=>zones.includes(zone)));
+        l.placeId=Object.keys(l.zoneSince)[0]||null;
+        if(l.last)l.last.place=this.catalog.zones.find(z=>z.id===l.placeId)?.name||'';
+      }
+      l.inside=null;
       this.persist(id);
     }
     // Disable deleted accounts. Never silently reinstate an old consent.
@@ -210,6 +227,9 @@ export class Family {
           if(now()-p.t<120)this.automation(uid,is?'arrived':'departed',{zone:z.id});
         }
     }
+    // Preserve the start for every occupied zone, including overlapping zones.
+    l.zoneSince=Object.fromEntries(inside.map(id=>[id,l.zoneSince?.[id]??p.t]));
+    l.placeId=inside[0]||null;
     l.inside=inside;
     const previous=l.drive?.valid?l.drive:null;
     const previousCount=previous?.events.length||0,profile=this.cfg.people[uid];
@@ -254,7 +274,14 @@ export class Family {
       if(!this.sharing(uid))continue;
       const l=this.live[uid];
       if(s.entity_id===m.tracker){
-        this.accept(uid,fix(a,t));
+        // OwnTracks supplies km/h and the original fix time. Companion supplies
+        // m/s. A delayed upload must never appear as a fresh GPS fix.
+        const own=a.speed==null&&('update_timestamp' in a||'velocity' in a&&'tid' in a);
+        const at=a.haft_fix_time!==undefined?a.haft_fix_time:
+          own&&a.update_timestamp!=null?Math.floor(Date.parse(a.update_timestamp)/1000):t;
+        if(!Number.isSafeInteger(at))continue;
+        const reading=own&&Number.isFinite(a.velocity)?{...a,speed:a.velocity/3.6}:a;
+        this.accept(uid,fix(reading,at));
         if(!m.battery&&(a.battery_level??a.battery)!=null)this.battery(uid,Number(a.battery_level??a.battery),t);
       }
       if(s.entity_id===m.battery)this.battery(uid,Number(s.state),t);
@@ -299,7 +326,10 @@ export class Family {
     this.db.prepare('DELETE FROM alert_links WHERE t<? OR trip_start<?').run(cut,cut);
     for(const table of ['points','trips','feed'])this.db.prepare('DELETE FROM '+table+' WHERE t<?').run(cut);
     for(const [id,l] of Object.entries(this.live)){
-      if(l.last?.t<cut){l.last=null;l.drive=null;l.inside=null}
+      if(l.last?.t<cut){l.last=null;l.drive=null;l.inside=null;l.zoneSince={};l.placeId=null}
+      for(const zone of Object.keys(l.zoneSince||{}))if(l.zoneSince[zone]<cut){
+        l.zoneSince[zone]=this.db.prepare('SELECT t FROM points WHERE uid=? AND t>=? ORDER BY t LIMIT 1').get(id,cut)?.t??l.last?.t;
+      }
       if(l.battery?.t<cut)l.battery=null;
       if(l.drive?.start<cut)l.drive=null;
       this.persist(id);
@@ -321,7 +351,9 @@ export class Family {
   liveFields(id,t){
     const l=this.live[id]||empty();
     const fresh=l.since&&l.last&&!l.stale&&t-l.last.t<30;
-    return {sharing:!!l.since,until:l.until,last:l.since?l.last:null,
+    const start=l.zoneSince?.[l.placeId||l.inside?.[0]];
+    const placeSince=l.since&&l.last?.place&&Number.isSafeInteger(start)&&start>=l.since&&start<=l.last.t?start:null;
+    return {sharing:!!l.since,until:l.until,last:l.since?l.last:null,placeSince,
       battery:l.battery,stale:l.stale,due:l.due,driving:!!l.drive?.valid,
       motion:fresh?l.motion??null:null};
   }

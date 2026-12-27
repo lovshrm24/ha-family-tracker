@@ -19,6 +19,22 @@ function demo(name,y=2048){
 }
 const z=14;
 const spot={lat:Math.atan(Math.sinh(Math.PI*(1-2*(8192.5/16384))))*180/Math.PI,lon:0.01,acc:7};
+test('Panel matches only nearby named roads and does not widen trip matching',()=>{
+ const {nearbyName}=globalThis.KinwayStreets;
+ const x=Math.floor(project(spot)[0]*2**z),y=Math.floor(project(spot)[1]*2**z);
+ const road=(name,metres,rank)=>({key:'streets',kind:'primary',rank,name,paths:[[0,.5+metres/2446,1,.5+metres/2446]]});
+ const read=(features,p=spot)=>nearbyName(p,[{x,y,features}],z);
+ const main=road('Queen Street',72,4);
+ assert.equal(read([main]),'Queen Street');
+ assert.equal(read([main,road('Pine Lane',4,1)]),'Pine Lane');
+ assert.equal(read([main,road('A',1,1),road('B',2,1)]),'Queen Street');
+ assert.equal(read([road('A',0,3),road('B',1,3)]),'');
+ assert.equal(read([road('Too far',110,5),road('',0,3)]),'');
+ assert.equal(read([main],{...spot,acc:45}),'');
+ assert.equal(globalThis.KinwayStreets.roadAt(spot,[main],z),null);
+ const edge=road('Edge Road',0,4);edge.paths=[[0,.5,.2,.5]];
+ assert.equal(nearbyName({...spot,lon:(x+.999)*360/2**z-180},[{x:x+1,y,features:[edge]}],z),'Edge Road');
+});
 test('Street estimates use measured proximity, accuracy and ambiguity',()=>{
  const main=decode(demo('Main Street'));
  assert.equal(match(spot,main,z),'Main Street');

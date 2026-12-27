@@ -1,3 +1,10 @@
+# 0.10.0
+
+- See the start time of the current recorded stay separately from the latest phone update. Recover the current visit from available history when upgrading.
+- Show nearby street names in the Family panel and on the map using downloaded vector maps. No online geocoder is used.
+- Show Walking, Driving or Moving with speed where available. Activity is estimated. Driving can include passengers.
+- Support original GPS timestamps from an optional private iPhone sender and km/h readings from compatible OwnTracks trackers. The existing Companion integration stays available.
+
 # 0.9.0
 
 - Kinway is now HA Family Tracker in the app store, sidebar, web interface and new phone notifications. The installation ID, repository, data and links stay the same.

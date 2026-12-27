@@ -12,11 +12,49 @@ const FamilyMap=(()=>{
    if(!m||!u.sharing||!u.last||u.stale||Date.now()-u.last.t*1000>=30000)return null;
    const value=(m.estimated?'≈':'')+speed(m.speed)+' '+speedUnit();
    if(m.kind==='walking')return {icon:'walk',label:'Walking · '+value,value};
-   if(m.kind==='vehicle')return {icon:'Drives',label:'In vehicle · '+value,value};
+   if(m.kind==='vehicle')return {icon:'Drives',label:'Driving · '+value,value};
    return {icon:'locate',label:'Moving · '+value,value};
  }
- const place=u=>mode(u)?.label||(u.last?.place&&!u.stale&&!u.driving&&u.sharing?'At '+u.last.place:status(u));
+ const place=u=>mode(u)?.label||(u.last?.place&&u.sharing?(u.stale?'Last at ':'At ')+u.last.place:status(u));
  const last=u=>u.last?'Updated '+ago(u.last.t).replace('Just now','just now'):'';
+ function since(u){
+   if(!u.placeSince||!u.last?.place||!u.sharing||u.stale)return '';
+   const t=new Date(u.placeSince*1000);
+   const day=t.toDateString()===new Date().toDateString()?'':date(u.placeSince)+' · ';
+   return 'Since '+day+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+ }
+ function detail(u){
+   if(!u.sharing||!u.last)return '';
+   if(u.last.place){
+     const when=since(u);
+     return `<span class="where">${mode(u)?esc('At '+u.last.place)+(when?' · ':''):''}${esc(when)}</span>`;
+   }
+   return `<span class="where" data-road="${esc(u.id)}"></span>`;
+ }
+ function describe(u){
+   const m=mode(u);
+   return `<span class="activity">${m?icon(m.icon):''}${esc(place(u))}</span>${detail(u)}`;
+ }
+ function streets(){
+   if(!data.atlas?.vector)return;
+   const current=root.querySelector('.family-map');
+   if(!current)return;
+   const labels=[...current.querySelectorAll('[data-road]')];
+   for(const u of data.members){
+     if(!u.sharing||!u.last||u.last.place)continue;
+     const nodes=labels.filter(n=>n.dataset.road===u.id);
+     if(!nodes.length)continue;
+     KinwayStreets.nearby(u.last,data.atlas.max).then(name=>{
+       if(!current.isConnected||!name)return;
+       const label=(u.stale?'Last near ':'Near ')+name;
+       for(const n of nodes){
+         n.textContent=label;
+         const pin=n.closest('.pin');
+         if(pin)pin.setAttribute('aria-label',pin.getAttribute('aria-label')+' · '+label);
+       }
+     });
+   }
+ }
  const summary=()=>{
    const n=data.members.filter(m=>m.last).length,total=data.members.length;
    return n?n+' of '+total+' on the map':self().linked?'Waiting for shared locations':'Set up location sharing';
@@ -28,7 +66,7 @@ const FamilyMap=(()=>{
    }).join('')||empty('No places selected. An administrator can add Home Assistant zones in Settings.');
    if(section==='Activity')return feed(10)+btn('nav:Family','All messages and alerts','wide-link','mail');
    return data.members.map(u=>`<button type="button" class="person ${selected===u.id?'current':''}" data-act="select:${esc(u.id)}">${face(u)}
-    <span class="flex"><b>${esc(u.name)}${u.id===data.me.id?' <em>You</em>':''}</b><span>${esc(place(u))}</span><small>${esc(last(u))}</small></span>${icon('next')}</button>`).join('')+
+    <span class="flex"><b>${esc(u.name)}${u.id===data.me.id?' <em>You</em>':''}</b>${describe(u)}<small>${esc(last(u))}</small></span>${icon('next')}</button>`).join('')+
      (data.setup?btn('manage','Manage family','wide-link','addPerson'):'');
  }
  function panel(){
@@ -36,15 +74,15 @@ const FamilyMap=(()=>{
    return `<button class="shade" data-act="collapse" aria-label="Return to map" tabindex="-1"></button>
    <section class="sheet" aria-label="Family panel">
     <button class="grip" aria-label="Toggle family panel" aria-expanded="${expanded}" aria-controls="familyList" data-act="toggle"><span></span></button>
-    <div class="peek">${u?`<button class="peek-user" data-act="toggle">${face(u)}<span class="flex"><b>${esc(u.name)}</b><small>${esc(place(u))}</small></span></button>${btn('past','History','subtle','History')}`:
+    <div class="peek">${u?`<button class="peek-user" data-act="toggle">${face(u)}<span class="flex"><b>${esc(u.name)}</b>${describe(u)}</span></button>${btn('past','History','subtle','History')}`:
      `<button class="peek-user" data-act="toggle"><span class="faces">${data.members.slice(0,3).map(avatar).join('')}</span><span class="flex"><b>Family</b><small>${esc(summary())}</small></span>${icon('up')}</button>`}</div>
     <div id="familyList">
      <div class="line sheet-title"><h1>Family</h1>${btn('select:','Show all','plain','fit')}</div>
      <div class="sections">${['People','Places','Activity'].map((n,i)=>`<button data-act="section:${n}" aria-pressed="${n===section}">${icon(['Family','home','pulse'][i])}${n}</button>`).join('')}</div>
-     ${u?`<div class="focus-person"><div class="row">${face(u)}<div class="flex"><b>${esc(u.name)}</b><p>${esc(place(u))}</p></div>${btn('past','History','subtle','History')}</div>
-      ${p?`<p id="nearby"></p><small>${stamp(p.t)} · ±${Math.round(p.acc)} m</small><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small>`:''}</div>`:''}
+     ${u?`<div class="focus-person"><div class="row">${face(u)}<div class="flex"><b>${esc(u.name)}</b>${describe(u)}</div>${btn('past','History','subtle','History')}</div>
+      ${p?`${u.last.place?'<p id="nearby"></p>':''}<small>${stamp(p.t)} · ±${Math.round(p.acc)} m</small><small>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</small>`:''}</div>`:''}
      <div class="people-card">${rows()}</div>
-     <p class="motion-note">Activity is estimated from GPS. A vehicle icon can include passengers. ≈ marks an estimated speed.</p>
+     <p class="motion-note">Since shows the first recorded time at this place. Roads and activity are estimates. Driving can include passengers. ≈ marks an estimated speed.</p>
      <div class="privacy"><div class="row">${icon('shield')}<div class="flex"><b>My location</b><small>${self().sharing?'Sharing with this family':esc(status(self()))}</small></div>
      ${self().sharing?btn('pause','Pause'):btn('nav:Settings',self().linked?'Options':'Set up','primary')}</div></div>
      ${!data.atlas?(data.setup?btn('maps','Get offline maps','wide-link','download'):'<p>Ask an administrator to download an offline map.</p>'):''}
@@ -61,7 +99,7 @@ const FamilyMap=(()=>{
    return `<div class="family-map ${expanded?'expanded':''}">
    <div class="map live"><canvas aria-label="Last reported family locations. North is up."></canvas>
     <div class="pins">${visible.map(u=>`<button type="button" class="pin ${u.id===lead?'lead':''} ${u.stale?'stale':''}" data-act="select:${esc(u.id)}" aria-label="${esc(u.name+' · '+place(u)+' · '+last(u))}">
-     ${avatar(u)}${motionBadge(u)}${u.id===lead?`<span class="bubble">${icon(mode(u)?.icon||(u.last.place?'home':'Map'))}<span><b>${esc(u.name)}</b><small>${esc(mode(u)?mode(u).label.split(' · ')[0]:place(u))} · ${esc(ago(u.last.t))}</small></span></span>`:''}</button>`).join('')}</div>
+     ${avatar(u)}${motionBadge(u)}${u.id===lead?`<span class="bubble">${icon(mode(u)?.icon||(u.last.place?'home':'Map'))}<span><b>${esc(u.name)}</b><small>${esc(mode(u)?mode(u).label.split(' · ')[0]:place(u))} · ${esc(ago(u.last.t))}</small>${detail(u)}</span></span>`:''}</button>`).join('')}</div>
     <div class="map-head">${control('nav:Settings','Settings','gear')}
      <button class="float circle-title" data-act="toggle">Family ${icon('down')}</button>${control('nav:Family','Messages and alerts','mail')}</div>
     <div class="tools">${control('layers','Map layers','layers','aria-expanded="'+layers+'"')}
@@ -146,7 +184,7 @@ const FamilyMap=(()=>{
  }
  addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded)show(false)});
  matchMedia('(min-width:861px)').addEventListener('change',()=>show(false));
- return {html,position,init,get zones(){return zones},get dragging(){return !!drag},
+ return {html,position,init,streets,get zones(){return zones},get dragging(){return !!drag},
    close(){expanded=false;layers=false;section='People'},
    action(act,v){
      if(act==='toggle'||act==='collapse'){show(act==='toggle'&&!expanded);return}
